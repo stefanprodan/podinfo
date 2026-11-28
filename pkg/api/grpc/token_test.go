@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/golang-jwt/jwt/v4"
+	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -24,8 +24,22 @@ import (
 
 	tokenv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
 	"github.com/stefanprodan/podinfo/pkg/fscache"
-	"github.com/stefanprodan/podinfo/pkg/jwtkey"
+	"github.com/stefanprodan/podinfo/pkg/token"
 )
+
+const (
+	testSecret  = "test-secret-0123456789-0123456789"
+	otherSecret = "other-secret-0123456789-0123456789"
+)
+
+func tokenService(t *testing.T, secret string) *token.Service {
+	t.Helper()
+	key, err := token.NewStatic(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token.NewService(key)
+}
 
 func TestGrpcToken(t *testing.T) {
 	lis := bufconn.Listen(1024 * 1024)
@@ -37,9 +51,7 @@ func TestGrpcToken(t *testing.T) {
 	t.Cleanup(func() {
 		srv.Stop()
 	})
-	config := &Config{}
-	config.JWTSecret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
-	tokenv1.RegisterTokenServiceServer(srv, &tokenServer{jwtKey: jwtkey.NewStatic(config.JWTSecret)})
+	tokenv1.RegisterTokenServiceServer(srv, &tokenServer{tokens: tokenService(t, testSecret)})
 
 	go func() {
 		if err := srv.Serve(lis); err != nil {
@@ -66,27 +78,20 @@ func TestGrpcToken(t *testing.T) {
 		t.Errorf("Token Handler returned type %T, want %T", err, status.Error)
 	}
 
-	var token = tokenv1.TokenGenerateResponse{
-		Token:     res.GetToken(),
-		ExpiresAt: res.GetExpiresAt(),
-	}
-
-	if token.GetToken() == "" {
+	if res.GetToken() == "" {
 		t.Fatalf("Handler returned no token")
 	}
 }
 
 func TestGrpcTokenValidate(t *testing.T) {
-	const secret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
-	srv := &tokenServer{jwtKey: jwtkey.NewStatic(secret)}
+	const secret = testSecret
+	srv := &tokenServer{tokens: tokenService(t, secret)}
 
 	sign := func(method jwt.SigningMethod, key any, issuer string, expiresAt time.Time) string {
-		claims := &jwtCustomClaims{
-			"test",
-			jwt.RegisteredClaims{
-				Issuer:    issuer,
-				ExpiresAt: jwt.NewNumericDate(expiresAt),
-			},
+		claims := &token.Claims{
+			Name:      "test",
+			Issuer:    issuer,
+			ExpiresAt: jwt.NewNumericDate(expiresAt),
 		}
 		signed, err := jwt.NewWithClaims(method, claims).SignedString(key)
 		if err != nil {
@@ -98,9 +103,9 @@ func TestGrpcTokenValidate(t *testing.T) {
 		return sign(jwt.SigningMethodHS256, []byte(key), issuer, expiresAt)
 	}
 	future := time.Now().Add(time.Minute)
-	noExpiry, err := jwt.NewWithClaims(jwt.SigningMethodHS256, &jwtCustomClaims{
-		"test",
-		jwt.RegisteredClaims{Issuer: "podinfo"},
+	noExpiry, err := jwt.NewWithClaims(jwt.SigningMethodHS256, &token.Claims{
+		Name:   "test",
+		Issuer: "podinfo",
 	}).SignedString([]byte(secret))
 	if err != nil {
 		t.Fatalf("signing token: %v", err)
@@ -118,10 +123,12 @@ func TestGrpcTokenValidate(t *testing.T) {
 		{name: "missing header", want: codes.Unauthenticated},
 		{name: "malformed header", authorization: []string{hmac(secret, "podinfo", future)}, want: codes.Unauthenticated},
 		{name: "expired", authorization: []string{"Bearer " + hmac(secret, "podinfo", time.Now().Add(-time.Minute))}, want: codes.Unauthenticated},
-		{name: "bad signature", authorization: []string{"Bearer " + hmac("other-secret", "podinfo", future)}, want: codes.Unauthenticated},
-		{name: "no expiry", authorization: []string{"Bearer " + noExpiry}, want: codes.Unauthenticated, wantMsg: "token expiry required"},
-		{name: "wrong issuer", authorization: []string{"Bearer " + hmac(secret, "other", future)}, want: codes.Unauthenticated},
-		{name: "non-HMAC signing method", authorization: []string{"Bearer " + sign(jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, "podinfo", future)}, want: codes.Unauthenticated, wantMsg: "invalid signing method"},
+		{name: "bad signature", authorization: []string{"Bearer " + hmac(otherSecret, "podinfo", future)}, want: codes.Unauthenticated},
+		{name: "no expiry", authorization: []string{"Bearer " + noExpiry}, want: codes.Unauthenticated, wantMsg: "exp claim is required"},
+		{name: "wrong issuer", authorization: []string{"Bearer " + hmac(secret, "other", future)}, want: codes.Unauthenticated, wantMsg: "token has invalid issuer"},
+		{name: "non-HMAC signing method", authorization: []string{"Bearer " + sign(jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, "podinfo", future)}, want: codes.Unauthenticated, wantMsg: "signing method none is invalid"},
+		{name: "HS384", authorization: []string{"Bearer " + sign(jwt.SigningMethodHS384, []byte(secret), "podinfo", future)}, want: codes.Unauthenticated, wantMsg: "signing method HS384 is invalid"},
+		{name: "HS512", authorization: []string{"Bearer " + sign(jwt.SigningMethodHS512, []byte(secret), "podinfo", future)}, want: codes.Unauthenticated, wantMsg: "signing method HS512 is invalid"},
 	}
 
 	for _, tt := range tests {
@@ -157,15 +164,15 @@ func TestGrpcTokenValidate(t *testing.T) {
 
 func TestGrpcTokenKeyRotation(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "jwt-secret")
-	if err := os.WriteFile(file, []byte("first"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(testSecret), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	key, err := jwtkey.NewFromFile(file, zap.NewNop(), fscache.WithDebounce(20*time.Millisecond))
+	key, err := token.NewFromFile(file, zap.NewNop(), fscache.WithDebounce(20*time.Millisecond))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = key.Close() })
-	srv := &tokenServer{logger: zap.NewNop(), jwtKey: key}
+	srv := &tokenServer{logger: zap.NewNop(), tokens: token.NewService(key)}
 
 	generate := func() string {
 		t.Helper()
@@ -175,26 +182,26 @@ func TestGrpcTokenKeyRotation(t *testing.T) {
 		}
 		return res.GetToken()
 	}
-	validate := func(token string) codes.Code {
-		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
+	validate := func(signed string) codes.Code {
+		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+signed))
 		_, err := srv.TokenValidate(ctx, &tokenv1.TokenValidateRequest{})
 		return status.Code(err)
 	}
-	signedWith := func(token, secret string) bool {
-		_, err := jwtkey.NewStatic(secret).Parse(token, &jwtCustomClaims{})
+	signedWith := func(signed, secret string) bool {
+		_, err := tokenService(t, secret).Validate(signed)
 		return err == nil
 	}
 
 	before := generate()
-	if !signedWith(before, "first") {
+	if !signedWith(before, testSecret) {
 		t.Fatal("the token was not signed with the key file content")
 	}
 
-	if err := os.WriteFile(file, []byte("second"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(otherSecret), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(30 * time.Second)
-	for !signedWith(generate(), "second") {
+	for !signedWith(generate(), otherSecret) {
 		if time.Now().After(deadline) {
 			t.Fatal("the rewritten key was not loaded")
 		}
@@ -205,10 +212,7 @@ func TestGrpcTokenKeyRotation(t *testing.T) {
 		t.Errorf("token issued before the rotation: got %s, want %s", code, codes.OK)
 	}
 
-	unrelated, err := jwtkey.NewStatic("unrelated").Sign(&jwtCustomClaims{
-		"test",
-		jwt.RegisteredClaims{Issuer: "podinfo", ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute))},
-	})
+	unrelated, _, err := tokenService(t, "unrelated-secret-0123456789-0123456789").Issue("test")
 	if err != nil {
 		t.Fatal(err)
 	}

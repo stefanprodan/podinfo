@@ -12,5 +12,5 @@
 // fails the previous snapshot stays in place.
 //
 // podinfo uses it for the /configs endpoint, through pkg/keypair for TLS key
-// pairs and through pkg/jwtkey for the JWT signing key.
+// pairs and through pkg/token for the JWT signing key.
 package fscache

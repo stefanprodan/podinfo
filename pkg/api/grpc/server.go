@@ -37,11 +37,11 @@ import (
 	tokenv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
 	versionv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/version/v1"
 	"github.com/stefanprodan/podinfo/pkg/api/limits"
-	"github.com/stefanprodan/podinfo/pkg/jwtkey"
 	"github.com/stefanprodan/podinfo/pkg/keypair"
 	"github.com/stefanprodan/podinfo/pkg/spiffe"
 	"github.com/stefanprodan/podinfo/pkg/store"
 	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/pkg/token"
 )
 
 // Server runs the podinfo gRPC API: the services of this package, health
@@ -51,7 +51,7 @@ type Server struct {
 	config       *Config
 	spiffe       *spiffe.Source
 	keyPair      *keypair.KeyPair
-	jwtKey       *jwtkey.Key
+	tokens       *token.Service
 	cache        redis.UniversalClient
 	backends     []echoBackend
 	backendConns []*grpc.ClientConn
@@ -74,17 +74,16 @@ type Config struct {
 	UIColor           string        `mapstructure:"ui-color"`
 	Unhealthy         bool          `mapstructure:"unhealthy"`
 	Unready           bool          `mapstructure:"unready"`
-	JWTSecret         string        `mapstructure:"jwt-secret"`
 	DataPath          string        `mapstructure:"data-path"`
 }
 
 // NewServer returns a Server that does not listen yet. The SPIFFE source, key
-// pair, JWT key and cache client are optional and must be set before ListenAndServe.
+// pair, token service and cache client are optional and must be set before ListenAndServe.
 func NewServer(config *Config, logger *zap.Logger) *Server {
 	return &Server{
 		logger: logger,
 		config: config,
-		jwtKey: jwtkey.NewStatic(config.JWTSecret),
+		tokens: token.NewService(token.DemoKey()),
 	}
 }
 
@@ -99,10 +98,10 @@ func (s *Server) SetKeyPair(kp *keypair.KeyPair) {
 	s.keyPair = kp
 }
 
-// SetJWTKey makes the token service sign and validate with key instead of
-// the configured secret.
-func (s *Server) SetJWTKey(key *jwtkey.Key) {
-	s.jwtKey = key
+// SetTokenService makes the token service issue and validate with tokens
+// instead of the built-in demo key.
+func (s *Server) SetTokenService(tokens *token.Service) {
+	s.tokens = tokens
 }
 
 // SetCache serves the cache service with the given client, or reports the
@@ -162,7 +161,7 @@ func (s *Server) newServer(opts ...grpc.ServerOption) (*grpc.Server, *health.Ser
 	podv1.RegisterPodServiceServer(srv, &podServer{config: s.config})
 	statusv1.RegisterStatusServiceServer(srv, &statusServer{config: s.config, logger: s.logger})
 	storev1.RegisterStoreServiceServer(srv, &storeServer{store: store.New(s.config.DataPath, telemetry.Tracer()), logger: s.logger})
-	tokenv1.RegisterTokenServiceServer(srv, &tokenServer{logger: s.logger, jwtKey: s.jwtKey})
+	tokenv1.RegisterTokenServiceServer(srv, &tokenServer{logger: s.logger, tokens: s.tokens})
 	envv1.RegisterEnvServiceServer(srv, &envServer{config: s.config, logger: s.logger})
 	cachev1.RegisterCacheServiceServer(srv, &cacheServer{cache: s.cache, logger: s.logger})
 	reflection.Register(srv)

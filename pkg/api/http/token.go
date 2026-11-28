@@ -5,18 +5,10 @@ package http
 
 import (
 	"net/http"
-	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt/v4"
-
-	"github.com/stefanprodan/podinfo/pkg/jwtkey"
+	"github.com/stefanprodan/podinfo/pkg/token"
 )
-
-type jwtCustomClaims struct {
-	Name string `json:"name"`
-	jwt.RegisteredClaims
-}
 
 // Token godoc
 // @Summary Generate JWT token
@@ -42,27 +34,16 @@ func (s *Server) tokenGenerateHandler(w http.ResponseWriter, r *http.Request) {
 		user = string(body)
 	}
 
-	expiresAt := time.Now().Add(jwtkey.TokenLifetime)
-	claims := &jwtCustomClaims{
-		user,
-		jwt.RegisteredClaims{
-			Issuer:    "podinfo",
-			ExpiresAt: jwt.NewNumericDate(expiresAt),
-		},
-	}
-
-	t, err := s.jwtKey.Sign(claims)
+	signed, claims, err := s.tokens.Issue(user)
 	if err != nil {
 		s.ErrorResponse(w, r, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
-	var result = TokenResponse{
-		Token:     t,
+	s.JSONResponse(w, r, TokenResponse{
+		Token:     signed,
 		ExpiresAt: claims.ExpiresAt.Time,
-	}
-
-	s.JSONResponse(w, r, result)
+	})
 }
 
 // TokenValidate godoc
@@ -77,40 +58,22 @@ func (s *Server) tokenGenerateHandler(w http.ResponseWriter, r *http.Request) {
 // Generate: JWT=$(curl -s -d 'test' localhost:9898/token | jq -r .token)
 // Validate: curl -H "Authorization: Bearer ${JWT}" localhost:9898/token/validate
 func (s *Server) tokenValidateHandler(w http.ResponseWriter, r *http.Request) {
-	authorizationHeader := r.Header.Get("Authorization")
-	if authorizationHeader == "" {
-		s.ErrorResponse(w, r, "authorization bearer header required", http.StatusUnauthorized)
-		return
-	}
-	bearerToken := strings.Split(authorizationHeader, " ")
-	if len(bearerToken) != 2 || !strings.EqualFold(bearerToken[0], "bearer") {
+	bearer, ok := token.Bearer(r.Header.Get("Authorization"))
+	if !ok {
 		s.ErrorResponse(w, r, "authorization bearer header required", http.StatusUnauthorized)
 		return
 	}
 
-	claims := jwtCustomClaims{}
-	token, err := s.jwtKey.Parse(bearerToken[1], &claims)
+	claims, err := s.tokens.Validate(bearer)
 	if err != nil {
 		s.ErrorResponse(w, r, err.Error(), http.StatusUnauthorized)
 		return
 	}
 
-	if token.Valid {
-		switch {
-		case claims.Issuer != "podinfo":
-			s.ErrorResponse(w, r, "invalid issuer", http.StatusUnauthorized)
-		case claims.ExpiresAt == nil:
-			s.ErrorResponse(w, r, "token expiry required", http.StatusUnauthorized)
-		default:
-			var result = TokenValidationResponse{
-				TokenName: claims.Name,
-				ExpiresAt: claims.ExpiresAt.Time,
-			}
-			s.JSONResponse(w, r, result)
-		}
-	} else {
-		s.ErrorResponse(w, r, "Invalid authorization token", http.StatusUnauthorized)
-	}
+	s.JSONResponse(w, r, TokenValidationResponse{
+		TokenName: claims.Name,
+		ExpiresAt: claims.ExpiresAt.Time,
+	})
 }
 
 // TokenResponse is the body of POST /token.

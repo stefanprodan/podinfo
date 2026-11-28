@@ -17,10 +17,10 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/redis/go-redis/v9"
 	"github.com/stefanprodan/podinfo/pkg/fscache"
-	"github.com/stefanprodan/podinfo/pkg/jwtkey"
 	"github.com/stefanprodan/podinfo/pkg/keypair"
 	"github.com/stefanprodan/podinfo/pkg/store"
 	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/pkg/token"
 	"go.uber.org/zap"
 )
 
@@ -70,7 +70,6 @@ type Config struct {
 	RandomError           bool          `mapstructure:"random-error"`
 	Unhealthy             bool          `mapstructure:"unhealthy"`
 	Unready               bool          `mapstructure:"unready"`
-	JWTSecret             string        `mapstructure:"jwt-secret"`
 	CacheServer           string        `mapstructure:"cache-server"`
 	CacheCluster          bool          `mapstructure:"cache-cluster"`
 	CacheSentinelPrimary  string        `mapstructure:"cache-sentinel-primary"`
@@ -103,7 +102,7 @@ type Server struct {
 	artifact     *artifact
 	configs      *fscache.Watcher
 	keyPair      *keypair.KeyPair
-	jwtKey       *jwtkey.Key
+	tokens       *token.Service
 	ui           *uiPage
 	swagger      *swaggerDocs
 	metrics      *prometheusMiddleware
@@ -147,7 +146,7 @@ func NewServer(config *Config, logger *zap.Logger) (*Server, error) {
 		swagger: swagger,
 		store:   store.New(config.DataPath, telemetry.Tracer()),
 		backend: newBackendClient(http.DefaultTransport),
-		jwtKey:  jwtkey.NewStatic(config.JWTSecret),
+		tokens:  token.NewService(token.DemoKey()),
 
 		metrics: defaultPrometheusMiddleware(),
 	}
@@ -414,10 +413,10 @@ func (s *Server) SetKeyPair(kp *keypair.KeyPair) {
 	s.keyPair = kp
 }
 
-// SetJWTKey makes the token endpoints sign and validate with key instead of
-// the configured secret.
-func (s *Server) SetJWTKey(key *jwtkey.Key) {
-	s.jwtKey = key
+// SetTokenService makes the token endpoints issue and validate with tokens
+// instead of the built-in demo key.
+func (s *Server) SetTokenService(tokens *token.Service) {
+	s.tokens = tokens
 }
 
 // Cache returns the --cache-server client, or nil when no cache server is set.
