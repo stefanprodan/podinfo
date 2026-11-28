@@ -27,8 +27,19 @@
 //
 // Validate requires a signature made with the algorithm of the key that
 // verifies it, by the key the kid names when there is one, the issuer of the
-// Service and an expiry, and tolerates five seconds of clock skew. It does
-// not look at the audience: HasAudience and HasClaim tell whether the
-// returned Claims meet the requirements of a caller. JWKS holds the public
-// keys of the asymmetric keys the Service accepts.
+// Service and an expiry, and tolerates five seconds of clock skew. It looks
+// at the audience only with WithAudience: HasAudience and HasClaim tell
+// whether the returned Claims meet the requirements of a caller. JWKS holds
+// the public keys of the Service's own signing keys, the current one and the
+// replaced ones still accepted, when they are asymmetric.
+//
+// RemoteKeys holds the public keys of the JWKS of another issuer, fetched
+// over HTTP at startup, every ten seconds until the set has loaded once,
+// then at an interval and when a token names a kid it does not have. With
+// WithRemoteKeys, Validate checks a token that the Key does not verify
+// against them, under the same rules. They are not part of the JWKS of the
+// Service. With remote keys the key built into podinfo verifies nothing,
+// since anyone can sign with it, whether it comes from DemoKey or from a
+// secret or a key file with the same bytes: a Service that signs with it
+// still issues tokens and rejects them.
 package token

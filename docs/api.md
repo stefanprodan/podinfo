@@ -67,6 +67,7 @@ is `claim=name:value` and the parameter can be repeated. A claim that is not a s
 an array claim matches when one of its elements does.
 The match is on the text of the value, so `1.5` does not match a claim written as `1.50`. A malformed `claim` parameter
 is refused with `400` before the token is looked at.
+With `--jwt-audience`, every token must also have that audience, whatever the request asks for, or it gets `403`.
 
 The HTTP and gRPC tokens are signed with HS256 and a built-in demo key, unless `PODINFO_JWT_SECRET` (an HMAC key) or
 `--jwt-key-file` is set.
@@ -86,6 +87,29 @@ An invalid key is rejected: an HMAC key shorter than 32 bytes, a smaller RSA key
 encrypted or malformed PEM, or a file with anything but white space before or after the PEM key (an `EC PARAMETERS`
 block before an EC key is accepted). Podinfo does not start with one, and when the key file is rewritten with one,
 podinfo keeps the current key.
+
+With `--jwt-jwks-url`, the `http` or `https` URL of the JWKS of another issuer, such as the `/.well-known/jwks.json`
+of another podinfo, validation also accepts the tokens signed by a key of that set. A token is checked against
+podinfo's own keys first, then against the remote ones, with the same rules: the issuer must still be `--jwt-issuer`,
+so both sides need the same value. Without a key of its own (`--jwt-key-file` or `PODINFO_JWT_SECRET`), podinfo
+validates with the remote set only: it still issues tokens signed with the built-in key, and rejects them with `401`.
+A key file or a secret that holds the built-in key is no key of its own.
+With its own key it accepts both, so anyone who can call `/token` on that pod can mint a token it accepts, which is
+by design. Only the RSA keys of 2048 to 8192 bits (RS256) and the EC P-256 keys (ES256) of
+the set are used, when their `use` is absent or `sig`, their `key_ops` absent or with `verify`, their `alg` absent
+or matching and their `kid` 256 bytes at most; a member that is present but empty, `null` or of another type rules
+the key out. A token with a `kid`, even an empty one, is checked only against the remote keys that have that id, and
+a token without one against all of them. The remote keys are not added to `/.well-known/jwks.json`.
+The set is fetched at startup and retried every ten seconds until it loads, then fetched every `--jwt-jwks-refresh`
+(default `5m`, at least `10s`), and when a token names a `kid` that is not in it, ten seconds after the last fetch at
+the earliest. The request that names it waits up to three seconds for the fetch, unless the last fetch failed or 64
+requests are waiting already: it then gets its `401` at once and a later request finds the keys. A token without a
+`kid` starts no fetch, so a new key validates it only after the next refresh.
+The fetch is a plain `GET` with a ten second timeout. Redirects are not followed, and there is no option for a
+custom CA or for request headers, so an endpoint that needs them, such as the JWKS of a Kubernetes API server, cannot
+be used. A response over 1 MiB or with more than 100 keys is refused. Podinfo starts when the URL cannot be reached:
+it logs a warning and rejects the tokens of the remote issuer with `401` until a fetch succeeds. A failed fetch keeps
+the keys of the last good one. The logs show the URL without its user, password and query.
 
 ## Limits
 

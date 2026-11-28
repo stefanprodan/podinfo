@@ -178,3 +178,102 @@ func TestJWKSHandler_HMAC(t *testing.T) {
 		t.Errorf("got %s, want an empty keys array", rr.Body.String())
 	}
 }
+
+func TestTokenValidateHandler_RemoteJWKS(t *testing.T) {
+	issuer := NewMockServer()
+	issuer.SetTokenService(ecTokenService(t))
+	jwks := httptest.NewServer(http.HandlerFunc(issuer.jwksHandler))
+	t.Cleanup(jwks.Close)
+	remote, err := token.NewRemoteKeys(jwks.URL, token.DefaultJWKSRefresh, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(remote.Close)
+	key, err := token.NewStatic(testSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := NewMockServer()
+	srv.SetTokenService(token.NewService(key, token.WithRemoteKeys(remote), token.WithAudience("backend")))
+
+	stranger := NewMockServer()
+	stranger.SetTokenService(ecTokenService(t))
+	const body = `{"sub":"alice","aud":["backend"],"claims":{"role":"admin"}}`
+	tests := []struct {
+		name    string
+		token   string
+		query   url.Values
+		want    int
+		wantMsg string
+	}{
+		{name: "remote token", token: issueToken(t, issuer, "application/json", body).Token, want: http.StatusOK},
+		{name: "own token", token: issueToken(t, srv, "application/json", body).Token, want: http.StatusOK},
+		{name: "remote token with a required claim", token: issueToken(t, issuer, "application/json", body).Token, query: url.Values{"claim": {"role:admin"}}, want: http.StatusOK},
+		{name: "token of another issuer", token: issueToken(t, stranger, "application/json", body).Token, want: http.StatusUnauthorized, wantMsg: "signature is invalid"},
+		{name: "remote token without the audience", token: issueToken(t, issuer, "", "alice").Token, want: http.StatusForbidden, wantMsg: `the token lacks the audience "backend"`},
+		{name: "own token without the audience", token: issueToken(t, srv, "", "alice").Token, want: http.StatusForbidden, wantMsg: `the token lacks the audience "backend"`},
+		{
+			name:    "remote token without a requested audience",
+			token:   issueToken(t, issuer, "application/json", body).Token,
+			query:   url.Values{"aud": {"frontend"}},
+			want:    http.StatusForbidden,
+			wantMsg: `the token lacks the audience "frontend"`,
+		},
+		{
+			name:    "remote token without a required claim",
+			token:   issueToken(t, issuer, "application/json", body).Token,
+			query:   url.Values{"claim": {"role:viewer"}},
+			want:    http.StatusForbidden,
+			wantMsg: "the token lacks the claim role",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rr := getValidate(srv, "Bearer "+tt.token, tt.query)
+			if rr.Code != tt.want {
+				t.Fatalf("got status %d, want %d: %s", rr.Code, tt.want, rr.Body.String())
+			}
+			if got := rr.Header().Get("WWW-Authenticate"); (got == "Bearer") != (tt.want == http.StatusUnauthorized) {
+				t.Errorf("got WWW-Authenticate %q with the status %d", got, tt.want)
+			}
+			if tt.want == http.StatusOK {
+				var resp TokenValidationResponse
+				if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+					t.Fatal(err)
+				}
+				if resp.Sub != "alice" || resp.Claims["role"] != "admin" {
+					t.Errorf("got %+v, want the claims of the token", resp)
+				}
+				return
+			}
+			var msg ErrorMessage
+			if err := json.Unmarshal(rr.Body.Bytes(), &msg); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(msg.Message, tt.wantMsg) {
+				t.Errorf("got the message %q, want %q", msg.Message, tt.wantMsg)
+			}
+		})
+	}
+
+	rr := httptest.NewRecorder()
+	srv.jwksHandler(rr, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
+	var set token.JWKS
+	if err := json.Unmarshal(rr.Body.Bytes(), &set); err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Keys) != 0 {
+		t.Errorf("got the keys %+v in the JWKS, want none of the remote ones", set.Keys)
+	}
+
+	demo := NewMockServer()
+	demo.SetTokenService(token.NewService(token.DemoKey(), token.WithRemoteKeys(remote), token.WithAudience("backend")))
+	query := url.Values{"aud": {"backend"}, "claim": {"role:admin"}}
+	if rr := getValidate(demo, "Bearer "+issueToken(t, issuer, "application/json", body).Token, query); rr.Code != http.StatusOK {
+		t.Errorf("got status %d for a remote token on a server with the built-in key, want %d", rr.Code, http.StatusOK)
+	}
+	rr = getValidate(demo, "Bearer "+issueToken(t, demo, "application/json", body).Token, query)
+	if rr.Code != http.StatusUnauthorized || rr.Header().Get("WWW-Authenticate") != "Bearer" {
+		t.Errorf("got status %d for a token signed with the built-in key, want %d and a challenge", rr.Code, http.StatusUnauthorized)
+	}
+}

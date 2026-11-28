@@ -4,6 +4,7 @@
 package token
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -58,7 +59,7 @@ func sign(t *testing.T, k *Key) string {
 }
 
 func parse(k *Key, token string) error {
-	_, err := NewService(k).Validate(token)
+	_, err := NewService(k).Validate(context.Background(), token)
 	return err
 }
 

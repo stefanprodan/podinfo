@@ -104,14 +104,34 @@ func freeAddr(t *testing.T) (addr, port string) {
 // returns their addresses once podinfo is ready.
 func startMain(t *testing.T, args ...string) (httpAddr, grpcAddr string) {
 	t.Helper()
+	httpAddr, grpcAddr, _ = startMainLogs(t, nil, args...)
+	return httpAddr, grpcAddr
+}
+
+// startMainLogs is startMain with a function that returns what podinfo has
+// logged so far.
+func startMainLogs(t *testing.T, env []string, args ...string) (httpAddr, grpcAddr string, logs func() string) {
+	t.Helper()
 	httpAddr, httpPort := freeAddr(t)
 	grpcAddr, grpcPort := freeAddr(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
 
-	var out bytes.Buffer
-	cmd := mainCmd(ctx, t, nil, append([]string{"--port=" + httpPort, "--grpc-port=" + grpcPort, "--level=debug"}, args...)...)
-	cmd.Stdout, cmd.Stderr = &out, &out
+	out, err := os.Create(filepath.Join(t.TempDir(), "podinfo.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = out.Close() })
+	logs = func() string {
+		t.Helper()
+		content, err := os.ReadFile(out.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(content)
+	}
+	cmd := mainCmd(ctx, t, env, append([]string{"--port=" + httpPort, "--grpc-port=" + grpcPort, "--level=debug"}, args...)...)
+	cmd.Stdout, cmd.Stderr = out, out
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -140,15 +160,15 @@ func startMain(t *testing.T, args ...string) (httpAddr, grpcAddr string) {
 		if resp, err := http.DefaultClient.Do(req); err == nil {
 			_ = resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
-				return httpAddr, grpcAddr
+				return httpAddr, grpcAddr, logs
 			}
 		}
 		select {
 		case <-exited:
-			t.Fatalf("podinfo exited before it was ready: %s", out.String())
+			t.Fatalf("podinfo exited before it was ready: %s", logs())
 		case <-ctx.Done():
 			stop()
-			t.Fatalf("podinfo was not ready in time: %s", out.String())
+			t.Fatalf("podinfo was not ready in time: %s", logs())
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
@@ -232,6 +252,20 @@ func TestJWTFlagsInvalid(t *testing.T) {
 		{name: "negative max ttl", args: []string{"--jwt-max-ttl=-1h"}, code: 1, want: "--jwt-max-ttl must be at least 1s"},
 		{name: "max ttl in the environment", env: []string{"PODINFO_JWT_MAX_TTL=soon"}, code: 1, want: "--jwt-max-ttl is not a valid duration"},
 		{name: "max ttl not a duration", args: []string{"--jwt-max-ttl=soon"}, code: 2, want: `invalid argument "soon" for "--jwt-max-ttl"`},
+		{name: "JWKS URL of another scheme", args: []string{"--jwt-jwks-url=ftp://issuer.test/jwks.json"}, code: 1, want: "--jwt-jwks-url is not valid"},
+		{name: "JWKS URL without a scheme", args: []string{"--jwt-jwks-url=issuer.test:9898/jwks.json"}, code: 1, want: "--jwt-jwks-url is not valid"},
+		{name: "JWKS URL without a host", args: []string{"--jwt-jwks-url=https:///jwks.json"}, code: 1, want: "is not an http or https URL with a host"},
+		{name: "JWKS URL with a port and no host", args: []string{"--jwt-jwks-url=http://:9898/jwks.json"}, code: 1, want: "is not an http or https URL with a host"},
+		{name: "JWKS URL that cannot be parsed", env: []string{"PODINFO_JWT_JWKS_URL=http://issuer.test:port/"}, code: 1, want: "--jwt-jwks-url is not valid"},
+		{name: "JWKS refresh below the minimum", args: []string{"--jwt-jwks-url=http://issuer.test/jwks.json", "--jwt-jwks-refresh=9s"}, code: 1, want: "--jwt-jwks-refresh must be at least 10s"},
+		{name: "zero JWKS refresh", args: []string{"--jwt-jwks-url=http://issuer.test/jwks.json", "--jwt-jwks-refresh=0"}, code: 1, want: "--jwt-jwks-refresh must be at least 10s"},
+		{
+			name: "JWKS refresh in the environment",
+			env:  []string{"PODINFO_JWT_JWKS_URL=http://issuer.test/jwks.json", "PODINFO_JWT_JWKS_REFRESH=soon"},
+			code: 1,
+			want: "--jwt-jwks-refresh is not a valid duration",
+		},
+		{name: "JWKS refresh not a duration", args: []string{"--jwt-jwks-refresh=soon"}, code: 2, want: `invalid argument "soon" for "--jwt-jwks-refresh"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -327,7 +361,7 @@ func TestJWTIssuerAndMaxTTL(t *testing.T) {
 	}
 
 	defaults := token.NewService(token.DemoKey())
-	if _, err := defaults.Validate(issued.Token); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
+	if _, err := defaults.Validate(t.Context(), issued.Token); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
 		t.Errorf("a service with the default issuer: got %v, want %v", err, jwt.ErrTokenInvalidIssuer)
 	}
 }
@@ -361,7 +395,7 @@ func TestJWTKeyFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := token.NewService(key).Validate(issued.Token); err != nil {
+	if _, err := token.NewService(key).Validate(t.Context(), issued.Token); err != nil {
 		t.Errorf("the HTTP server did not sign with the key file content: %v", err)
 	}
 
@@ -495,6 +529,251 @@ func TestJWTKeyFilePEMInvalid(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestJWTRemoteJWKS(t *testing.T) {
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalECPrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The refresh below the minimum is ignored without a JWKS URL.
+	issuerAddr, issuerGRPC, issuerLogs := startMainLogs(t, nil, "--jwt-key-file="+writePEM(t, "EC PRIVATE KEY", der), "--jwt-jwks-refresh=1s")
+	backendAddr, backendGRPC, backendLogs := startMainLogs(t, nil, "--jwt-jwks-url=http://"+issuerAddr+"/.well-known/jwks.json", "--jwt-audience=backend")
+
+	const remoteOnly = "tokens signed with the built-in JWT key are not accepted because a remote JWKS is set"
+	if got := strings.Count(backendLogs(), remoteOnly); got != 1 {
+		t.Errorf("got %d log lines about the built-in key with a JWKS URL and no key, want 1", got)
+	}
+	if strings.Contains(issuerLogs(), remoteOnly) {
+		t.Error("got the log line about the built-in key without a JWKS URL")
+	}
+	forged, _, err := token.NewService(token.DemoKey()).Issue(token.Request{Subject: "alice", Audience: []string{"backend"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	issue := func(addr, body string) string {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+addr+"/token", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var issued podinfohttp.TokenResponse
+		if err := json.NewDecoder(resp.Body).Decode(&issued); err != nil || issued.Token == "" {
+			t.Fatalf("got status %d and error %v from /token", resp.StatusCode, err)
+		}
+		return issued.Token
+	}
+	validateHTTP := func(addr, signed string) int {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/token/validate", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+signed)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+	validateGRPC := func(addr, signed string) grpccodes.Code {
+		t.Helper()
+		conn, err := go_grpc.NewClient(addr, go_grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		ctx := metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+signed)
+		_, err = tokenv1.NewTokenServiceClient(conn).TokenValidate(ctx, &tokenv1.TokenValidateRequest{})
+		return status.Code(err)
+	}
+
+	tests := []struct {
+		name     string
+		token    string
+		http     string
+		grpc     string
+		wantHTTP int
+		wantGRPC grpccodes.Code
+	}{
+		{
+			name: "token of the issuer on the backend", token: issue(issuerAddr, `{"sub":"alice","aud":"backend"}`),
+			http: backendAddr, grpc: backendGRPC, wantHTTP: http.StatusOK, wantGRPC: grpccodes.OK,
+		},
+		{
+			name: "token of the issuer without the audience on the backend", token: issue(issuerAddr, `{"sub":"alice"}`),
+			http: backendAddr, grpc: backendGRPC, wantHTTP: http.StatusForbidden, wantGRPC: grpccodes.PermissionDenied,
+		},
+		{
+			name: "token of the backend on the backend", token: issue(backendAddr, `{"aud":"backend"}`),
+			http: backendAddr, grpc: backendGRPC, wantHTTP: http.StatusUnauthorized, wantGRPC: grpccodes.Unauthenticated,
+		},
+		{
+			name: "token forged with the built-in key on the backend", token: forged,
+			http: backendAddr, grpc: backendGRPC, wantHTTP: http.StatusUnauthorized, wantGRPC: grpccodes.Unauthenticated,
+		},
+		{
+			name: "token of the backend on the issuer", token: issue(backendAddr, `{"aud":"backend"}`),
+			http: issuerAddr, grpc: issuerGRPC, wantHTTP: http.StatusUnauthorized, wantGRPC: grpccodes.Unauthenticated,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := validateHTTP(tt.http, tt.token); got != tt.wantHTTP {
+				t.Errorf("got status %d over HTTP, want %d", got, tt.wantHTTP)
+			}
+			if got := validateGRPC(tt.grpc, tt.token); got != tt.wantGRPC {
+				t.Errorf("got %s over gRPC, want %s", got, tt.wantGRPC)
+			}
+		})
+	}
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+backendAddr+"/.well-known/jwks.json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var set token.JWKS
+	if err := json.NewDecoder(resp.Body).Decode(&set); err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Keys) != 0 {
+		t.Errorf("got the keys %+v in the JWKS of the backend, want none of the remote ones", set.Keys)
+	}
+}
+
+func TestJWTRemoteJWKSBuiltInKeyAsSecret(t *testing.T) {
+	const builtIn = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+	forged, _, err := token.NewService(token.DemoKey()).Issue(token.Request{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := token.NewStatic(builtIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := token.NewService(secret).Validate(t.Context(), forged); err != nil {
+		t.Fatalf("the secret of the test is not the built-in key: %v", err)
+	}
+	file := filepath.Join(t.TempDir(), "jwt-key")
+	if err := os.WriteFile(file, []byte(builtIn), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	jwksAddr, _ := freeAddr(t)
+	jwksURL := "--jwt-jwks-url=http://" + jwksAddr + "/.well-known/jwks.json"
+
+	tests := []struct {
+		name string
+		env  []string
+		args []string
+	}{
+		{name: "PODINFO_JWT_SECRET", env: []string{"PODINFO_JWT_SECRET=" + builtIn}, args: []string{jwksURL}},
+		{name: "key file", args: []string{jwksURL, "--jwt-key-file=" + file}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			httpAddr, _, logs := startMainLogs(t, tt.env, tt.args...)
+			if got := strings.Count(logs(), "tokens signed with the built-in JWT key are not accepted because a remote JWKS is set"); got != 1 {
+				t.Errorf("got %d log lines about the built-in key, want 1", got)
+			}
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+httpAddr+"/token", http.NoBody)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			var issued podinfohttp.TokenResponse
+			if err := json.NewDecoder(resp.Body).Decode(&issued); err != nil || issued.Token == "" {
+				t.Fatalf("got status %d and error %v from /token", resp.StatusCode, err)
+			}
+			for _, signed := range []string{issued.Token, forged} {
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+httpAddr+"/token/validate", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req.Header.Set("Authorization", "Bearer "+signed)
+				resp, err := http.DefaultClient.Do(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = resp.Body.Close()
+				if resp.StatusCode != http.StatusUnauthorized {
+					t.Errorf("got status %d for a token signed with the built-in key, want %d", resp.StatusCode, http.StatusUnauthorized)
+				}
+			}
+		})
+	}
+}
+
+func TestJWTRemoteJWKSUnreachable(t *testing.T) {
+	jwksAddr, _ := freeAddr(t)
+	file := filepath.Join(t.TempDir(), "jwt-key")
+	if err := os.WriteFile(file, []byte("key-file-0123456789-0123456789-0123456789"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	httpAddr, _, logs := startMainLogs(t, nil, "--jwt-jwks-url=http://"+jwksAddr+"/.well-known/jwks.json", "--jwt-key-file="+file)
+	if strings.Contains(logs(), "tokens signed with the built-in JWT key") {
+		t.Error("got the log line about the built-in key with a key file")
+	}
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+httpAddr+"/token", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var issued podinfohttp.TokenResponse
+	if err := json.NewDecoder(resp.Body).Decode(&issued); err != nil {
+		t.Fatal(err)
+	}
+
+	stranger, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := jwt.RegisteredClaims{Issuer: token.DefaultIssuer, ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute))}
+	forged, err := jwt.NewWithClaims(jwt.SigningMethodES256, claims).SignedString(stranger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for signed, want := range map[string]int{issued.Token: http.StatusOK, forged: http.StatusUnauthorized} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+httpAddr+"/token/validate", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+signed)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("got status %d without the remote JWKS, want %d", resp.StatusCode, want)
+		}
 	}
 }
 

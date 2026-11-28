@@ -104,7 +104,7 @@ func TestTokenHandler(t *testing.T) {
 	if len(body) != 2 || signed == "" {
 		t.Fatalf("got body %v, want token and expires_at", body)
 	}
-	claims, err := token.NewService(token.DemoKey()).Validate(signed)
+	claims, err := token.NewService(token.DemoKey()).Validate(t.Context(), signed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestTokenGenerateHandler(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			resp := issueToken(t, srv, tt.contentType, tt.body)
-			claims, err := tokenService(t, testSecret).Validate(resp.Token)
+			claims, err := tokenService(t, testSecret).Validate(t.Context(), resp.Token)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -503,7 +503,7 @@ func TestTokenKeyRotation(t *testing.T) {
 		return getValidate(srv, "Bearer "+signed, nil).Code
 	}
 	signedWith := func(signed, secret string) bool {
-		_, err := tokenService(t, secret).Validate(signed)
+		_, err := tokenService(t, secret).Validate(t.Context(), signed)
 		return err == nil
 	}
 

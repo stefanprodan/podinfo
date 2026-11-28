@@ -82,6 +82,9 @@ func main() {
 	fs.String("jwt-key-file", "", "file with the JWT signing key, an HMAC key of at least 32 bytes or a PEM private key (RSA or EC P-256), reloaded when it changes; replaces PODINFO_JWT_SECRET")
 	fs.String("jwt-issuer", token.DefaultIssuer, "iss claim of the issued JWT tokens, required of the validated ones")
 	fs.Duration("jwt-max-ttl", token.DefaultMaxTTL, "longest lifetime a JWT token can be requested with, at least 1s")
+	fs.String("jwt-jwks-url", "", "http or https URL of the JSON Web Key Set of another issuer, whose RSA and EC P-256 keys validate JWT tokens in addition to the signing key")
+	fs.Duration("jwt-jwks-refresh", token.DefaultJWKSRefresh, "interval between two fetches of --jwt-jwks-url, at least 10s")
+	fs.String("jwt-audience", "", "audience (aud) every validated JWT token must have")
 	fs.String("otel-service-name", "", "deprecated, use OTEL_SERVICE_NAME")
 
 	versionFlag := fs.BoolP("version", "v", false, "get version number")
@@ -174,7 +177,9 @@ func main() {
 	tokenOpts := tokenOptions(logger)
 	jwtKey := loadJWTKey(logger)
 	logger.Info("loaded the JWT signing key", jwtKey.LogFields()...)
-	tokens := token.NewService(jwtKey, tokenOpts...)
+	remoteKeys := loadRemoteJWKS(logger)
+	tokens := token.NewService(jwtKey, append(tokenOpts, token.WithRemoteKeys(remoteKeys))...)
+	logRemoteOnly(tokens, logger)
 	srv.SetTokenService(tokens)
 
 	var grpcSrv *grpc.Server
@@ -221,6 +226,7 @@ func main() {
 	if err := jwtKey.Close(); err != nil {
 		logger.Warn("closing the JWT signing key watcher failed", zap.Error(err))
 	}
+	remoteKeys.Close()
 }
 
 func loadConfig(fs *pflag.FlagSet) error {
@@ -291,7 +297,34 @@ func tokenOptions(logger *zap.Logger) []token.Option {
 	if maxTTL < token.MinTTL {
 		logger.Fatal("--jwt-max-ttl must be at least "+token.MinTTL.String(), zap.Duration("value", maxTTL))
 	}
-	return []token.Option{token.WithIssuer(issuer), token.WithMaxTTL(maxTTL)}
+	return []token.Option{token.WithIssuer(issuer), token.WithMaxTTL(maxTTL), token.WithAudience(viper.GetString("jwt-audience"))}
+}
+
+// loadRemoteJWKS starts fetching the key set of --jwt-jwks-url and returns
+// nil when the flag is not set, in which case --jwt-jwks-refresh is ignored.
+func loadRemoteJWKS(logger *zap.Logger) *token.RemoteKeys {
+	rawURL := viper.GetString("jwt-jwks-url")
+	if rawURL == "" {
+		return nil
+	}
+	refresh, err := time.ParseDuration(viper.GetString("jwt-jwks-refresh"))
+	if err != nil {
+		logger.Fatal("--jwt-jwks-refresh is not a valid duration", zap.String("value", viper.GetString("jwt-jwks-refresh")))
+	}
+	if refresh < token.MinJWKSRefresh {
+		logger.Fatal("--jwt-jwks-refresh must be at least "+token.MinJWKSRefresh.String(), zap.Duration("value", refresh))
+	}
+	keys, err := token.NewRemoteKeys(rawURL, refresh, logger)
+	if err != nil {
+		logger.Fatal("--jwt-jwks-url is not valid", zap.Error(err))
+	}
+	return keys
+}
+
+func logRemoteOnly(tokens *token.Service, logger *zap.Logger) {
+	if tokens.RemoteOnly() {
+		logger.Info("tokens signed with the built-in JWT key are not accepted because a remote JWKS is set")
+	}
 }
 
 func validateRandomDelay(logger *zap.Logger) {

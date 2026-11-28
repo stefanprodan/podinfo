@@ -31,9 +31,9 @@ type JWKS struct {
 	Keys []JWK `json:"keys"`
 }
 
-// JWKS returns the public keys that validate the tokens of the Service: the
-// current key and the replaced ones still accepted. It is empty when they are
-// HMAC keys.
+// JWKS returns the public keys of the Service's own signing keys: the
+// current one and the replaced ones still accepted. It is empty when they are
+// HMAC keys, and never holds the keys of WithRemoteKeys.
 func (s *Service) JWKS() JWKS {
 	return s.key.jwks()
 }

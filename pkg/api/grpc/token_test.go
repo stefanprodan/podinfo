@@ -5,10 +5,18 @@ package grpc
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
 	"log"
 	"maps"
 	"math"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -160,7 +168,7 @@ func TestGrpcTokenGenerate(t *testing.T) {
 			if tt.want != codes.OK {
 				return
 			}
-			claims, err := tokenService(t, testSecret).Validate(res.GetToken())
+			claims, err := tokenService(t, testSecret).Validate(t.Context(), res.GetToken())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -421,7 +429,7 @@ func TestGrpcTokenKeyRotation(t *testing.T) {
 		return status.Code(err)
 	}
 	signedWith := func(signed, secret string) bool {
-		_, err := tokenService(t, secret).Validate(signed)
+		_, err := tokenService(t, secret).Validate(t.Context(), signed)
 		return err == nil
 	}
 
@@ -451,5 +459,103 @@ func TestGrpcTokenKeyRotation(t *testing.T) {
 	}
 	if code := validate(unrelated); code != codes.Unauthenticated {
 		t.Errorf("token signed with an unrelated key: got %s, want %s", code, codes.Unauthenticated)
+	}
+}
+
+func ecTokenService(t *testing.T) *token.Service {
+	t.Helper()
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalECPrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "tls.key")
+	if err := os.WriteFile(file, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	key, err := token.NewFromFile(file, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = key.Close() })
+	return token.NewService(key)
+}
+
+func TestGrpcTokenValidateRemoteJWKS(t *testing.T) {
+	issuer, stranger := ecTokenService(t), ecTokenService(t)
+	jwks := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(issuer.JWKS())
+	}))
+	t.Cleanup(jwks.Close)
+	remote, err := token.NewRemoteKeys(jwks.URL, token.DefaultJWKSRefresh, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(remote.Close)
+	tokens := tokenService(t, testSecret, token.WithRemoteKeys(remote), token.WithAudience("backend"))
+	srv := &tokenServer{logger: zap.NewNop(), tokens: tokens}
+
+	issue := func(svc *token.Service, audience ...string) string {
+		t.Helper()
+		signed, _, err := svc.Issue(token.Request{Subject: "alice", Audience: audience, Claims: map[string]any{"role": "admin"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return signed
+	}
+	tests := []struct {
+		name    string
+		token   string
+		req     *tokenv1.TokenValidateRequest
+		want    codes.Code
+		wantMsg string
+	}{
+		{name: "remote token", token: issue(issuer, "backend"), want: codes.OK},
+		{name: "own token", token: issue(tokens, "backend"), want: codes.OK},
+		{name: "remote token with a required claim", token: issue(issuer, "backend"), req: &tokenv1.TokenValidateRequest{Claims: map[string]string{"role": "admin"}}, want: codes.OK},
+		{name: "token of another issuer", token: issue(stranger, "backend"), want: codes.Unauthenticated, wantMsg: "signature is invalid"},
+		{name: "remote token without the audience", token: issue(issuer), want: codes.PermissionDenied, wantMsg: `the token lacks the audience "backend"`},
+		{name: "own token without the audience", token: issue(tokens, "frontend"), want: codes.PermissionDenied, wantMsg: `the token lacks the audience "backend"`},
+		{
+			name:    "remote token without a requested audience",
+			token:   issue(issuer, "backend"),
+			req:     &tokenv1.TokenValidateRequest{Audience: "frontend"},
+			want:    codes.PermissionDenied,
+			wantMsg: `the token lacks the audience "frontend"`,
+		},
+		{
+			name:    "remote token without a required claim",
+			token:   issue(issuer, "backend"),
+			req:     &tokenv1.TokenValidateRequest{Claims: map[string]string{"role": "viewer"}},
+			want:    codes.PermissionDenied,
+			wantMsg: "the token lacks the claim role",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := srv.TokenValidate(bearer(tt.token), tt.req)
+			if code := status.Code(err); code != tt.want {
+				t.Fatalf("TokenValidate returned %s (%v), want %s", code, err, tt.want)
+			}
+			if !strings.Contains(status.Convert(err).Message(), tt.wantMsg) {
+				t.Errorf("TokenValidate returned %q, want it to contain %q", status.Convert(err).Message(), tt.wantMsg)
+			}
+			if tt.want == codes.OK && (res.GetSubject() != "alice" || res.GetClaims()["role"] != "admin") {
+				t.Errorf("got subject %q and claims %v, want the ones of the token", res.GetSubject(), res.GetClaims())
+			}
+		})
+	}
+
+	builtIn := token.NewService(token.DemoKey(), token.WithRemoteKeys(remote), token.WithAudience("backend"))
+	demo := &tokenServer{logger: zap.NewNop(), tokens: builtIn}
+	req := &tokenv1.TokenValidateRequest{Audience: "backend", Claims: map[string]string{"role": "admin"}}
+	if _, err := demo.TokenValidate(bearer(issue(issuer, "backend")), req); err != nil {
+		t.Errorf("got %v for a remote token on a server with the built-in key", err)
+	}
+	if _, err := demo.TokenValidate(bearer(issue(builtIn, "backend")), req); status.Code(err) != codes.Unauthenticated {
+		t.Errorf("got %v for a token signed with the built-in key, want %s", err, codes.Unauthenticated)
 	}
 }

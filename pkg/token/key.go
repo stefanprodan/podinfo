@@ -43,7 +43,8 @@ type replaced struct {
 }
 
 // DemoKey returns the HMAC key built into podinfo. It is public, so its
-// tokens prove nothing.
+// tokens prove nothing. A secret or a key file with the same bytes is that
+// key too.
 func DemoKey() *Key {
 	return &Key{current: &signer{method: jwt.SigningMethodHS256, private: []byte(demoSecret), public: []byte(demoSecret), demo: true}, now: time.Now}
 }
@@ -97,6 +98,13 @@ func (k *Key) LogFields() []zap.Field {
 	return k.current.logFields()
 }
 
+// demo reports whether the current key is the one built into podinfo.
+func (k *Key) demo() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.current.demo
+}
+
 func (k *Key) sign(claims jwt.Claims) (string, error) {
 	k.mu.Lock()
 	s := k.current
@@ -109,21 +117,27 @@ func (k *Key) sign(claims jwt.Claims) (string, error) {
 	return token.SignedString(s.private)
 }
 
-// verification is the jwt.Keyfunc of the Key. Of the current key and the
+// verification returns the jwt.Keyfunc of the Key, which leaves out the key
+// built into podinfo, current or replaced, when skipDemo is set. Of the
 // replaced ones still accepted, it returns those bound to the algorithm of
 // the token and, when the token names one, to its kid.
-func (k *Key) verification(token *jwt.Token) (any, error) {
-	kid, named := token.Header["kid"]
-	var keys []jwt.VerificationKey
-	for _, s := range k.accepted() {
-		if s.method.Alg() == token.Method.Alg() && (!named || kid == s.kid()) {
-			keys = append(keys, s.public)
+func (k *Key) verification(skipDemo bool) jwt.Keyfunc {
+	return func(token *jwt.Token) (any, error) {
+		kid, named := token.Header["kid"]
+		var keys []jwt.VerificationKey
+		for _, s := range k.accepted() {
+			if skipDemo && s.demo {
+				continue
+			}
+			if s.method.Alg() == token.Method.Alg() && (!named || kid == s.kid()) {
+				keys = append(keys, s.public)
+			}
 		}
+		if len(keys) == 0 {
+			return nil, errNoKey
+		}
+		return jwt.VerificationKeySet{Keys: keys}, nil
 	}
-	if len(keys) == 0 {
-		return nil, errNoKey
-	}
-	return jwt.VerificationKeySet{Keys: keys}, nil
 }
 
 func (k *Key) jwks() JWKS {

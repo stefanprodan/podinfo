@@ -134,7 +134,11 @@ func (s *Server) tokenValidateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	claims, err := s.tokens.Validate(bearer)
+	claims, err := s.tokens.Validate(r.Context(), bearer)
+	if errors.Is(err, token.ErrAudience) {
+		s.ErrorResponse(w, r, err.Error(), http.StatusForbidden)
+		return
+	}
 	if err != nil {
 		s.unauthorized(w, r, err.Error())
 		return
