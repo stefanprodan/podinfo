@@ -29,6 +29,10 @@ bundle: {
 					maxReplicas: 10
 					cpu:         90
 				}
+				jwt: {
+					jwksURL:  "http://frontend.podinfo.svc.cluster.local/.well-known/jwks.json"
+					audience: "backend"
+				}
 				test: enabled: true
 			}
 		}
@@ -43,6 +47,8 @@ bundle: {
 				ui: backend: "http://backend.podinfo.svc.cluster.local/echo"
 				replicas: 2
 				podDisruptionBudget: enabled: true
+				// The e2e workflow creates the Secret with an EC key.
+				jwt: existingSecret: name: "podinfo-jwt"
 				// The e2e cluster runs no ingress controller; the Ingress
 				// exercises the template with a controller-agnostic config.
 				ingress: {
