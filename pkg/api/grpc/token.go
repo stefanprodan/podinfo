@@ -5,6 +5,11 @@ package grpc
 
 import (
 	"context"
+	"errors"
+	"maps"
+	"math"
+	"slices"
+	"time"
 
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
@@ -22,8 +27,25 @@ type tokenServer struct {
 	tokens *token.Service
 }
 
-func (s *tokenServer) TokenGenerate(ctx context.Context, _ *pb.TokenGenerateRequest) (*pb.TokenGenerateResponse, error) {
-	signed, claims, err := s.tokens.Issue("anonymous")
+func (s *tokenServer) TokenGenerate(ctx context.Context, req *pb.TokenGenerateRequest) (*pb.TokenGenerateResponse, error) {
+	seconds := req.GetTtlSeconds()
+	if seconds < 0 || seconds > math.MaxInt64/int64(time.Second) {
+		return nil, status.Errorf(codes.InvalidArgument, "ttl_seconds %d is out of range", seconds)
+	}
+	extra := make(map[string]any, len(req.GetClaims()))
+	for name, value := range req.GetClaims() {
+		extra[name] = value
+	}
+
+	signed, claims, err := s.tokens.Issue(token.Request{
+		Subject:  req.GetSubject(),
+		Audience: req.GetAudience(),
+		TTL:      time.Duration(seconds) * time.Second,
+		Claims:   extra,
+	})
+	if errors.Is(err, token.ErrInvalidRequest) {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
 	if err != nil {
 		s.logger.Error("Failed to generate token", zap.Error(err), telemetry.Context(ctx))
 		return nil, status.Error(codes.Internal, "failed to generate token")
@@ -36,7 +58,12 @@ func (s *tokenServer) TokenGenerate(ctx context.Context, _ *pb.TokenGenerateRequ
 	}, nil
 }
 
-func (s *tokenServer) TokenValidate(ctx context.Context, _ *pb.TokenValidateRequest) (*pb.TokenValidateResponse, error) {
+func (s *tokenServer) TokenValidate(ctx context.Context, req *pb.TokenValidateRequest) (*pb.TokenValidateResponse, error) {
+	required := req.GetClaims()
+	if _, ok := required[""]; ok {
+		return nil, status.Error(codes.InvalidArgument, "a required claim has no name")
+	}
+
 	md, _ := metadata.FromIncomingContext(ctx)
 	authorization := md.Get("authorization")
 	if len(authorization) == 0 {
@@ -52,8 +79,25 @@ func (s *tokenServer) TokenValidate(ctx context.Context, _ *pb.TokenValidateRequ
 		return nil, status.Error(codes.Unauthenticated, err.Error())
 	}
 
-	return &pb.TokenValidateResponse{
-		Token:     claims.Name,
+	if audience := req.GetAudience(); audience != "" && !claims.HasAudience(audience) {
+		return nil, status.Errorf(codes.PermissionDenied, "the token lacks the audience %q", audience)
+	}
+	for _, name := range slices.Sorted(maps.Keys(required)) {
+		if !claims.HasClaim(name, required[name]) {
+			return nil, status.Errorf(codes.PermissionDenied, "the token lacks the claim %s with the value %q", name, required[name])
+		}
+	}
+
+	res := &pb.TokenValidateResponse{
+		Token:     claims.Subject,
 		ExpiresAt: claims.ExpiresAt.String(),
-	}, nil
+		Subject:   claims.Subject,
+		Issuer:    claims.Issuer,
+		Audience:  claims.Audience,
+		Claims:    claims.ExtraStrings(),
+	}
+	if claims.IssuedAt != nil {
+		res.IssuedAt = claims.IssuedAt.String()
+	}
+	return res, nil
 }

@@ -80,6 +80,8 @@ func main() {
 	fs.String("cache-ca-file", "", "PEM CA bundle that verifies the cache server certificate instead of the system roots")
 	fs.String("cache-cert-path", "", "directory with the tls.crt and tls.key client key pair presented to the cache server, a rotated pair is used for new connections; requires a rediss:// or valkeys:// --cache-server")
 	fs.String("jwt-key-file", "", "file with the JWT signing key of at least 32 bytes, reloaded when it changes; replaces PODINFO_JWT_SECRET")
+	fs.String("jwt-issuer", token.DefaultIssuer, "iss claim of the issued JWT tokens, required of the validated ones")
+	fs.Duration("jwt-max-ttl", token.DefaultMaxTTL, "longest lifetime a JWT token can be requested with, at least 1s")
 	fs.String("otel-service-name", "", "deprecated, use OTEL_SERVICE_NAME")
 
 	versionFlag := fs.BoolP("version", "v", false, "get version number")
@@ -169,8 +171,9 @@ func main() {
 		srv.SetKeyPair(keyPair)
 	}
 
+	tokenOpts := tokenOptions(logger)
 	jwtKey := loadJWTKey(logger)
-	tokens := token.NewService(jwtKey)
+	tokens := token.NewService(jwtKey, tokenOpts...)
 	srv.SetTokenService(tokens)
 
 	var grpcSrv *grpc.Server
@@ -271,6 +274,23 @@ func loadJWTKey(logger *zap.Logger) *token.Key {
 		logger.Fatal("loading the JWT signing key failed", zap.Error(err), zap.String("source", source))
 	}
 	return key
+}
+
+// tokenOptions returns the token service options set by the JWT flags. The
+// options take any value, so the flags are validated here.
+func tokenOptions(logger *zap.Logger) []token.Option {
+	issuer := viper.GetString("jwt-issuer")
+	if issuer == "" {
+		logger.Fatal("--jwt-issuer must not be empty")
+	}
+	maxTTL, err := time.ParseDuration(viper.GetString("jwt-max-ttl"))
+	if err != nil {
+		logger.Fatal("--jwt-max-ttl is not a valid duration", zap.String("value", viper.GetString("jwt-max-ttl")))
+	}
+	if maxTTL < token.MinTTL {
+		logger.Fatal("--jwt-max-ttl must be at least "+token.MinTTL.String(), zap.Duration("value", maxTTL))
+	}
+	return []token.Option{token.WithIssuer(issuer), token.WithMaxTTL(maxTTL)}
 }
 
 func validateRandomDelay(logger *zap.Logger) {

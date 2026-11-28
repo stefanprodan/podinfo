@@ -50,7 +50,7 @@ func newKey(t *testing.T, secret string, c *clock) (*Key, *observer.ObservedLogs
 
 func sign(t *testing.T, k *Key) string {
 	t.Helper()
-	token, _, err := NewService(k).Issue("test")
+	token, _, err := NewService(k).Issue(Request{Subject: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestRotation(t *testing.T) {
 		t.Errorf("got %d reload logs, want 1", n)
 	}
 
-	c.t = c.t.Add(Lifetime - time.Second)
+	c.t = c.t.Add(replacedKeyWindow - time.Second)
 	if err := parse(k, first); err != nil {
 		t.Errorf("got %v for the previous key within the token lifetime", err)
 	}
@@ -151,14 +151,14 @@ func TestRotationTwice(t *testing.T) {
 	first := sign(t, k)
 	k.rotate([]byte(secondKey))
 	second := sign(t, k)
-	c.t = c.t.Add(Lifetime / 2)
+	c.t = c.t.Add(replacedKeyWindow / 2)
 	k.rotate([]byte(thirdKey))
 
 	if err := parse(k, first); err != nil {
 		t.Errorf("got %v for the first key within the token lifetime", err)
 	}
 
-	c.t = c.t.Add(Lifetime / 2)
+	c.t = c.t.Add(replacedKeyWindow / 2)
 	if err := parse(k, first); !errors.Is(err, jwt.ErrTokenSignatureInvalid) {
 		t.Errorf("got %v for the first key after the token lifetime, want %v", err, jwt.ErrTokenSignatureInvalid)
 	}
@@ -166,7 +166,7 @@ func TestRotationTwice(t *testing.T) {
 		t.Errorf("got %v for the second key within the token lifetime", err)
 	}
 
-	c.t = c.t.Add(Lifetime / 2)
+	c.t = c.t.Add(replacedKeyWindow / 2)
 	if err := parse(k, second); !errors.Is(err, jwt.ErrTokenSignatureInvalid) {
 		t.Errorf("got %v for the second key after the token lifetime, want %v", err, jwt.ErrTokenSignatureInvalid)
 	}
@@ -178,7 +178,7 @@ func TestRotationUnchanged(t *testing.T) {
 	first := sign(t, k)
 	k.rotate([]byte(secondKey))
 
-	c.t = c.t.Add(Lifetime - time.Second)
+	c.t = c.t.Add(replacedKeyWindow - time.Second)
 	k.rotate([]byte(secondKey))
 	c.t = c.t.Add(time.Second)
 

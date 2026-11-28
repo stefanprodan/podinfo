@@ -24,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 	"go.opentelemetry.io/otel"
@@ -37,8 +38,10 @@ import (
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	"go.uber.org/zap"
 	go_grpc "google.golang.org/grpc"
+	grpccodes "google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/stefanprodan/podinfo/pkg/api/grpc"
@@ -206,6 +209,120 @@ func TestJWTKeyTooShort(t *testing.T) {
 				t.Errorf("the output contains the key: %q", out)
 			}
 		})
+	}
+}
+
+func TestJWTFlagsInvalid(t *testing.T) {
+	tests := []struct {
+		name string
+		env  []string
+		args []string
+		code int
+		want string
+	}{
+		{name: "empty issuer", args: []string{"--jwt-issuer="}, code: 1, want: "--jwt-issuer must not be empty"},
+		{name: "zero max ttl", args: []string{"--jwt-max-ttl=0"}, code: 1, want: "--jwt-max-ttl must be at least 1s"},
+		{name: "max ttl below one second", args: []string{"--jwt-max-ttl=999ms"}, code: 1, want: "--jwt-max-ttl must be at least 1s"},
+		{name: "negative max ttl", args: []string{"--jwt-max-ttl=-1h"}, code: 1, want: "--jwt-max-ttl must be at least 1s"},
+		{name: "max ttl in the environment", env: []string{"PODINFO_JWT_MAX_TTL=soon"}, code: 1, want: "--jwt-max-ttl is not a valid duration"},
+		{name: "max ttl not a duration", args: []string{"--jwt-max-ttl=soon"}, code: 2, want: `invalid argument "soon" for "--jwt-max-ttl"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := runMain(t, tt.env, tt.args...)
+			if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != tt.code {
+				t.Errorf("got error %v, want exit code %d", err, tt.code)
+			}
+			if !strings.Contains(out, tt.want) {
+				t.Errorf("got output %q, want %q", out, tt.want)
+			}
+		})
+	}
+}
+
+func TestJWTIssuerAndMaxTTL(t *testing.T) {
+	const issuer = "https://issuer.test"
+	httpAddr, grpcAddr := startMain(t, "--jwt-issuer="+issuer, "--jwt-max-ttl=2h")
+
+	conn, err := go_grpc.NewClient(grpcAddr, go_grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	client := tokenv1.NewTokenServiceClient(conn)
+
+	post := func(body string) (int, []byte) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://"+httpAddr+"/token", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		out, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, out
+	}
+
+	code, body := post(`{"sub":"alice","ttl":"2h"}`)
+	if code != http.StatusOK {
+		t.Fatalf("got status %d from /token with the longest ttl", code)
+	}
+	var issued podinfohttp.TokenResponse
+	if err := json.Unmarshal(body, &issued); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := post(`{"ttl":"2h1s"}`); code != http.StatusBadRequest {
+		t.Errorf("got status %d from /token with a ttl above the maximum, want %d", code, http.StatusBadRequest)
+	}
+
+	ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+issued.Token)
+	validated, err := client.TokenValidate(ctx, &tokenv1.TokenValidateRequest{})
+	if err != nil {
+		t.Fatalf("the gRPC server rejected the token issued over HTTP: %v", err)
+	}
+	if validated.GetSubject() != "alice" || validated.GetIssuer() != issuer {
+		t.Errorf("got subject %q and issuer %q, want alice and %s", validated.GetSubject(), validated.GetIssuer(), issuer)
+	}
+
+	generated, err := client.TokenGenerate(context.Background(), &tokenv1.TokenGenerateRequest{TtlSeconds: 7200})
+	if err != nil {
+		t.Fatalf("the gRPC server refused the longest ttl: %v", err)
+	}
+	if _, err := client.TokenGenerate(context.Background(), &tokenv1.TokenGenerateRequest{TtlSeconds: 7201}); status.Code(err) != grpccodes.InvalidArgument {
+		t.Errorf("gRPC ttl above the maximum: got %v, want %s", err, grpccodes.InvalidArgument)
+	}
+
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+httpAddr+"/token/validate", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+generated.GetToken())
+	validateResp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer validateResp.Body.Close()
+	if validateResp.StatusCode != http.StatusOK {
+		t.Fatalf("the HTTP server rejected the token issued over gRPC: status %d", validateResp.StatusCode)
+	}
+	var claims podinfohttp.TokenValidationResponse
+	if err := json.NewDecoder(validateResp.Body).Decode(&claims); err != nil {
+		t.Fatal(err)
+	}
+	if claims.Iss != issuer || claims.ExpiresAt.Sub(claims.IssuedAt) != 2*time.Hour {
+		t.Errorf("got issuer %q and a validity of %s, want %s and 2h", claims.Iss, claims.ExpiresAt.Sub(claims.IssuedAt), issuer)
+	}
+
+	defaults := token.NewService(token.DemoKey())
+	if _, err := defaults.Validate(issued.Token); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
+		t.Errorf("a service with the default issuer: got %v, want %v", err, jwt.ErrTokenInvalidIssuer)
 	}
 }
 

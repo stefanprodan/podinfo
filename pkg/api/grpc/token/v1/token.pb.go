@@ -22,7 +22,15 @@ const (
 )
 
 type TokenGenerateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The sub claim, anonymous when empty.
+	Subject string `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	// The aud claim, left out when empty.
+	Audience []string `protobuf:"bytes,2,rep,name=audience,proto3" json:"audience,omitempty"`
+	// The validity of the token, one minute when zero.
+	TtlSeconds int64 `protobuf:"varint,3,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	// Claims added to the token, the registered claim names are refused.
+	Claims        map[string]string `protobuf:"bytes,4,rep,name=claims,proto3" json:"claims,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -55,6 +63,34 @@ func (x *TokenGenerateRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use TokenGenerateRequest.ProtoReflect.Descriptor instead.
 func (*TokenGenerateRequest) Descriptor() ([]byte, []int) {
 	return file_token_v1_token_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *TokenGenerateRequest) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *TokenGenerateRequest) GetAudience() []string {
+	if x != nil {
+		return x.Audience
+	}
+	return nil
+}
+
+func (x *TokenGenerateRequest) GetTtlSeconds() int64 {
+	if x != nil {
+		return x.TtlSeconds
+	}
+	return 0
+}
+
+func (x *TokenGenerateRequest) GetClaims() map[string]string {
+	if x != nil {
+		return x.Claims
+	}
+	return nil
 }
 
 type TokenGenerateResponse struct {
@@ -118,7 +154,12 @@ func (x *TokenGenerateResponse) GetMessage() string {
 }
 
 type TokenValidateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An audience the token must have, none when empty.
+	Audience string `protobuf:"bytes,1,opt,name=audience,proto3" json:"audience,omitempty"`
+	// Claims the token must have, by name. An array claim matches when one of
+	// its elements has the value.
+	Claims        map[string]string `protobuf:"bytes,2,rep,name=claims,proto3" json:"claims,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -153,11 +194,34 @@ func (*TokenValidateRequest) Descriptor() ([]byte, []int) {
 	return file_token_v1_token_proto_rawDescGZIP(), []int{2}
 }
 
+func (x *TokenValidateRequest) GetAudience() string {
+	if x != nil {
+		return x.Audience
+	}
+	return ""
+}
+
+func (x *TokenValidateRequest) GetClaims() map[string]string {
+	if x != nil {
+		return x.Claims
+	}
+	return nil
+}
+
 type TokenValidateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	ExpiresAt     string                 `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The subject, same as the subject field, kept for compatibility.
+	Token     string   `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	ExpiresAt string   `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Message   string   `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	Subject   string   `protobuf:"bytes,4,opt,name=subject,proto3" json:"subject,omitempty"`
+	Issuer    string   `protobuf:"bytes,5,opt,name=issuer,proto3" json:"issuer,omitempty"`
+	Audience  []string `protobuf:"bytes,6,rep,name=audience,proto3" json:"audience,omitempty"`
+	// The claims that are not registered ones, a value that is not a string
+	// is rendered as JSON.
+	Claims map[string]string `protobuf:"bytes,7,rep,name=claims,proto3" json:"claims,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Empty when the token has no iat claim.
+	IssuedAt      string `protobuf:"bytes,8,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -213,23 +277,79 @@ func (x *TokenValidateResponse) GetMessage() string {
 	return ""
 }
 
+func (x *TokenValidateResponse) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *TokenValidateResponse) GetIssuer() string {
+	if x != nil {
+		return x.Issuer
+	}
+	return ""
+}
+
+func (x *TokenValidateResponse) GetAudience() []string {
+	if x != nil {
+		return x.Audience
+	}
+	return nil
+}
+
+func (x *TokenValidateResponse) GetClaims() map[string]string {
+	if x != nil {
+		return x.Claims
+	}
+	return nil
+}
+
+func (x *TokenValidateResponse) GetIssuedAt() string {
+	if x != nil {
+		return x.IssuedAt
+	}
+	return ""
+}
+
 var File_token_v1_token_proto protoreflect.FileDescriptor
 
 const file_token_v1_token_proto_rawDesc = "" +
 	"\n" +
-	"\x14token/v1/token.proto\x12\btoken.v1\"\x16\n" +
-	"\x14TokenGenerateRequest\"f\n" +
+	"\x14token/v1/token.proto\x12\btoken.v1\"\xec\x01\n" +
+	"\x14TokenGenerateRequest\x12\x18\n" +
+	"\asubject\x18\x01 \x01(\tR\asubject\x12\x1a\n" +
+	"\baudience\x18\x02 \x03(\tR\baudience\x12\x1f\n" +
+	"\vttl_seconds\x18\x03 \x01(\x03R\n" +
+	"ttlSeconds\x12B\n" +
+	"\x06claims\x18\x04 \x03(\v2*.token.v1.TokenGenerateRequest.ClaimsEntryR\x06claims\x1a9\n" +
+	"\vClaimsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"f\n" +
 	"\x15TokenGenerateResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\tR\texpiresAt\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\x16\n" +
-	"\x14TokenValidateRequest\"f\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\xb1\x01\n" +
+	"\x14TokenValidateRequest\x12\x1a\n" +
+	"\baudience\x18\x01 \x01(\tR\baudience\x12B\n" +
+	"\x06claims\x18\x02 \x03(\v2*.token.v1.TokenValidateRequest.ClaimsEntryR\x06claims\x1a9\n" +
+	"\vClaimsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd1\x02\n" +
 	"\x15TokenValidateResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\tR\texpiresAt\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage2\xb6\x01\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12\x18\n" +
+	"\asubject\x18\x04 \x01(\tR\asubject\x12\x16\n" +
+	"\x06issuer\x18\x05 \x01(\tR\x06issuer\x12\x1a\n" +
+	"\baudience\x18\x06 \x03(\tR\baudience\x12C\n" +
+	"\x06claims\x18\a \x03(\v2+.token.v1.TokenValidateResponse.ClaimsEntryR\x06claims\x12\x1b\n" +
+	"\tissued_at\x18\b \x01(\tR\bissuedAt\x1a9\n" +
+	"\vClaimsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xb6\x01\n" +
 	"\fTokenService\x12R\n" +
 	"\rTokenGenerate\x12\x1e.token.v1.TokenGenerateRequest\x1a\x1f.token.v1.TokenGenerateResponse\"\x00\x12R\n" +
 	"\rTokenValidate\x12\x1e.token.v1.TokenValidateRequest\x1a\x1f.token.v1.TokenValidateResponse\"\x00B?Z=github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1;tokenv1b\x06proto3"
@@ -246,23 +366,29 @@ func file_token_v1_token_proto_rawDescGZIP() []byte {
 	return file_token_v1_token_proto_rawDescData
 }
 
-var file_token_v1_token_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_token_v1_token_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_token_v1_token_proto_goTypes = []any{
 	(*TokenGenerateRequest)(nil),  // 0: token.v1.TokenGenerateRequest
 	(*TokenGenerateResponse)(nil), // 1: token.v1.TokenGenerateResponse
 	(*TokenValidateRequest)(nil),  // 2: token.v1.TokenValidateRequest
 	(*TokenValidateResponse)(nil), // 3: token.v1.TokenValidateResponse
+	nil,                           // 4: token.v1.TokenGenerateRequest.ClaimsEntry
+	nil,                           // 5: token.v1.TokenValidateRequest.ClaimsEntry
+	nil,                           // 6: token.v1.TokenValidateResponse.ClaimsEntry
 }
 var file_token_v1_token_proto_depIdxs = []int32{
-	0, // 0: token.v1.TokenService.TokenGenerate:input_type -> token.v1.TokenGenerateRequest
-	2, // 1: token.v1.TokenService.TokenValidate:input_type -> token.v1.TokenValidateRequest
-	1, // 2: token.v1.TokenService.TokenGenerate:output_type -> token.v1.TokenGenerateResponse
-	3, // 3: token.v1.TokenService.TokenValidate:output_type -> token.v1.TokenValidateResponse
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	4, // 0: token.v1.TokenGenerateRequest.claims:type_name -> token.v1.TokenGenerateRequest.ClaimsEntry
+	5, // 1: token.v1.TokenValidateRequest.claims:type_name -> token.v1.TokenValidateRequest.ClaimsEntry
+	6, // 2: token.v1.TokenValidateResponse.claims:type_name -> token.v1.TokenValidateResponse.ClaimsEntry
+	0, // 3: token.v1.TokenService.TokenGenerate:input_type -> token.v1.TokenGenerateRequest
+	2, // 4: token.v1.TokenService.TokenValidate:input_type -> token.v1.TokenValidateRequest
+	1, // 5: token.v1.TokenService.TokenGenerate:output_type -> token.v1.TokenGenerateResponse
+	3, // 6: token.v1.TokenService.TokenValidate:output_type -> token.v1.TokenValidateResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_token_v1_token_proto_init() }
@@ -276,7 +402,7 @@ func file_token_v1_token_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_token_v1_token_proto_rawDesc), len(file_token_v1_token_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

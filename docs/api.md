@@ -20,8 +20,8 @@
 * `GET/POST /env` returns the environment variables as a JSON array, with secret values masked
 * `GET/POST /headers` returns a JSON with the request HTTP headers, with credential values masked, plus `X-Spiffe-Id` for SPIFFE mTLS clients
 * `GET /delay/{seconds}` waits for the specified period
-* `POST /token` issues a JWT token valid for one minute `JWT=$(curl -sd 'anon' podinfo:9898/token | jq -r .token)`
-* `GET /token/validate` validates the JWT token `curl -H "Authorization: Bearer $JWT" podinfo:9898/token/validate`
+* `POST /token` issues a JWT token for the subject in the plain-text body, valid for one minute `JWT=$(curl -sd 'alice' podinfo:9898/token | jq -r .token)`; a JSON body sets the `sub`, `aud`, `ttl` and `claims` `curl -H 'Content-Type: application/json' -d '{"sub":"alice","aud":["backend"],"ttl":"30s","claims":{"role":"admin"}}' podinfo:9898/token`
+* `GET /token/validate` validates the JWT token and returns its claims `curl -H "Authorization: Bearer $JWT" podinfo:9898/token/validate`, the `aud` and `claim` parameters require an audience and claims `/token/validate?aud=backend&claim=role:admin`
 * `GET /configs` returns a JSON with configmaps and/or secrets mounted in the `config` volume
 * `POST/PUT /cache/{key}` saves the posted content to Redis or Valkey
 * `GET /cache/{key}` returns the content from Redis or Valkey if the key exists
@@ -53,13 +53,25 @@ Errors are returned with their HTTP status code and a JSON body with the `code` 
 * `/status.v1.StatusService/Status` returns the gRPC Status code given in the request body
 * `/store.v1.StoreService/Write` writes the content to disk at /data/hash and returns the SHA1 hash of the content
 * `/store.v1.StoreService/Read` returns the content of the file /data/hash, or `NOT_FOUND` if it does not exist
-* `/token.v1.TokenService/TokenGenerate` issues a JWT token valid for one minute
-* `/token.v1.TokenService/TokenValidate` validates the JWT token
+* `/token.v1.TokenService/TokenGenerate` issues a JWT token valid for one minute by default; the request can set the `subject`, `audience`, `ttl_seconds` and `claims`
+* `/token.v1.TokenService/TokenValidate` validates the JWT token in the `authorization` metadata and returns its claims, the `audience` and `claims` of the request require an audience and claims
+
+A token has the claims `iss` (`--jwt-issuer`, default `podinfo`), `sub` (default `anonymous`), `iat`, `exp`, `aud` when requested,
+and the extra claims of the request, which cannot use a registered name (`iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`).
+The `ttl` is a duration between one second and `--jwt-max-ttl` (default `1h`).
+Validation requires the issuer of `--jwt-issuer` and allows five seconds of clock skew. A missing, malformed, expired or
+wrongly signed token, or one from another issuer, gets `401` with `WWW-Authenticate: Bearer` (gRPC `Unauthenticated`).
+A valid token that lacks a required audience or claim gets `403` (gRPC `PermissionDenied`). Over HTTP a required claim
+is `claim=name:value` and the parameter can be repeated. A claim that is not a string is compared by its JSON form, and
+an array claim matches when one of its elements does.
+The match is on the text of the value, so `1.5` does not match a claim written as `1.50`. A malformed `claim` parameter
+is refused with `400` before the token is looked at.
 
 The HTTP and gRPC tokens are signed with HS256 and a built-in demo key, unless `PODINFO_JWT_SECRET` or `--jwt-key-file` is set.
 Tokens signed with another algorithm, HS384 and HS512 included, are not valid.
 The file content is the key as is, including a trailing newline. It is reloaded when it changes, so a mounted
 Kubernetes Secret can be rotated without a restart, and the replaced key is accepted for one more minute.
+A token with a longer `ttl` that was signed with the replaced key stops validating after that minute.
 Replicas pick up a rotated Secret at different moments. Until all of them have it, a token issued by one replica
 can be rejected by another.
 A key shorter than 32 bytes is rejected: podinfo does not start with one, and when the key file is rewritten with one,

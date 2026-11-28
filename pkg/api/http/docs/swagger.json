@@ -1168,9 +1168,10 @@
         },
         "/token": {
             "post": {
-                "description": "issues a JWT token valid for one minute for the name in the request body, anonymous when empty",
+                "description": "issues a JWT token valid for one minute by default. A plain text body is the subject, anonymous when empty. A JSON body, sent with the Content-Type application/json, sets the subject, the audience, the lifetime and extra claims.",
                 "consumes": [
-                    "text/plain"
+                    "text/plain",
+                    "application/json"
                 ],
                 "produces": [
                     "application/json"
@@ -1181,11 +1182,11 @@
                 "summary": "Generate JWT token",
                 "parameters": [
                     {
-                        "description": "name set in the token",
-                        "name": "name",
+                        "description": "the subject as plain text, or a JSON object",
+                        "name": "request",
                         "in": "body",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/http.TokenRequest"
                         }
                     }
                 ],
@@ -1197,7 +1198,7 @@
                         }
                     },
                     "400": {
-                        "description": "invalid request body",
+                        "description": "invalid request body, ttl out of range, empty audience or reserved claim name",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
                         }
@@ -1219,7 +1220,7 @@
         },
         "/token/validate": {
             "get": {
-                "description": "validates the JWT token and returns its name and expiry",
+                "description": "validates the JWT token and returns its claims. The aud and claim parameters name an audience and claims the token must have.",
                 "produces": [
                     "application/json"
                 ],
@@ -1234,6 +1235,26 @@
                         "name": "Authorization",
                         "in": "header",
                         "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "audience the token must have, ignored when empty",
+                        "name": "aud",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "claim the token must have, as name:value",
+                        "name": "claim",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -1243,8 +1264,26 @@
                             "$ref": "#/definitions/http.TokenValidationResponse"
                         }
                     },
+                    "400": {
+                        "description": "claim parameter not in the name:value form",
+                        "schema": {
+                            "$ref": "#/definitions/http.ErrorMessage"
+                        }
+                    },
                     "401": {
                         "description": "invalid or missing token",
+                        "schema": {
+                            "$ref": "#/definitions/http.ErrorMessage"
+                        },
+                        "headers": {
+                            "WWW-Authenticate": {
+                                "type": "string",
+                                "description": "Bearer"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "valid token without a required audience or claim",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
                         }
@@ -1408,6 +1447,36 @@
                 }
             }
         },
+        "http.TokenRequest": {
+            "type": "object",
+            "properties": {
+                "aud": {
+                    "description": "Aud is the audience, a string or an array of strings.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "backend"
+                    ]
+                },
+                "claims": {
+                    "description": "Claims are added to the token, the registered claim names are refused.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "sub": {
+                    "description": "Sub is the subject, anonymous when empty.",
+                    "type": "string",
+                    "example": "alice"
+                },
+                "ttl": {
+                    "description": "TTL is the lifetime as a Go duration of one second or more, one\nminute when empty.",
+                    "type": "string",
+                    "example": "30s"
+                }
+            }
+        },
         "http.TokenResponse": {
             "type": "object",
             "properties": {
@@ -1422,10 +1491,27 @@
         "http.TokenValidationResponse": {
             "type": "object",
             "properties": {
+                "aud": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "claims": {
+                    "description": "Claims holds the claims that are not registered ones.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
                 "expires_at": {
                     "type": "string"
                 },
-                "token_name": {
+                "iss": {
+                    "type": "string"
+                },
+                "issued_at": {
+                    "type": "string"
+                },
+                "sub": {
                     "type": "string"
                 }
             }
