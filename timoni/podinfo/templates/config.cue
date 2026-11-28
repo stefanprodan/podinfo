@@ -92,9 +92,10 @@ import (
 		][0]
 	}
 
-	// The JWT signing key of at least 32 bytes (optional), from a
-	// key of an existing Secret; a rotated key is reloaded and the
-	// previous one is accepted for one more minute.
+	// The JWT signing key (optional), from a key of an existing
+	// Secret: an HMAC key of at least 32 bytes or a PEM private key
+	// (RSA or EC P-256). A rotated key is reloaded and the previous
+	// one is accepted for one more minute.
 	jwt?: {
 		existingSecret?: name: string & =~".+"
 		key: *"jwt-key" | string & =~".+"
