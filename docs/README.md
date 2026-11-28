@@ -1,6 +1,7 @@
 # Podinfo Documentation
 
 - [API](api.md): the HTTP and gRPC endpoints and their limits
+- [CLI](podcli.md): the podcli health checks, WebSocket client and echo traffic commands
 - [Web UI](web-ui.md): the rollout view, the spec sheet and the UI flags
 - [Installation](install.md): Timoni, Helm, Kustomize, Docker and continuous delivery with Flux
 - [OpenTelemetry](opentelemetry.md): traces, metrics and logs over OTLP
