@@ -24,6 +24,7 @@ import (
 
 	"github.com/stefanprodan/podinfo/pkg/api/grpc"
 	"github.com/stefanprodan/podinfo/pkg/api/http"
+	"github.com/stefanprodan/podinfo/pkg/jwtkey"
 	"github.com/stefanprodan/podinfo/pkg/keypair"
 	"github.com/stefanprodan/podinfo/pkg/signals"
 	"github.com/stefanprodan/podinfo/pkg/store"
@@ -78,6 +79,7 @@ func main() {
 	fs.String("cache-sentinel-primary", "", "name of the primary monitored by Sentinel (what Redis calls the master name); the --cache-server addresses are then the Sentinels")
 	fs.String("cache-ca-file", "", "PEM CA bundle that verifies the cache server certificate instead of the system roots")
 	fs.String("cache-cert-path", "", "directory with the tls.crt and tls.key client key pair presented to the cache server, a rotated pair is used for new connections; requires a rediss:// or valkeys:// --cache-server")
+	fs.String("jwt-key-file", "", "file with the JWT signing key, reloaded when it changes; replaces PODINFO_JWT_SECRET")
 	fs.String("otel-service-name", "", "deprecated, use OTEL_SERVICE_NAME")
 
 	versionFlag := fs.BoolP("version", "v", false, "get version number")
@@ -167,6 +169,9 @@ func main() {
 		srv.SetKeyPair(keyPair)
 	}
 
+	jwtKey := loadJWTKey(srvCfg.JWTSecret, logger)
+	srv.SetJWTKey(jwtKey)
+
 	var grpcSrv *grpc.Server
 	var grpcServer *go_grpc.Server
 	var grpcHealth *health.Server
@@ -180,6 +185,7 @@ func main() {
 		grpcSrv = grpc.NewServer(&grpcCfg, logger)
 		grpcSrv.SetSPIFFESource(srv.SPIFFESource())
 		grpcSrv.SetKeyPair(keyPair)
+		grpcSrv.SetJWTKey(jwtKey)
 		grpcSrv.SetCache(srv.Cache())
 		grpcServer, grpcHealth = grpcSrv.ListenAndServe()
 	}
@@ -206,6 +212,9 @@ func main() {
 		if err := keyPair.Close(); err != nil {
 			logger.Warn("closing the TLS key pair watcher failed", zap.Error(err))
 		}
+	}
+	if err := jwtKey.Close(); err != nil {
+		logger.Warn("closing the JWT signing key watcher failed", zap.Error(err))
 	}
 }
 
@@ -239,6 +248,18 @@ func loadConfig(fs *pflag.FlagSet) error {
 	}
 
 	return nil
+}
+
+func loadJWTKey(secret string, logger *zap.Logger) *jwtkey.Key {
+	file := viper.GetString("jwt-key-file")
+	if file == "" {
+		return jwtkey.NewStatic(secret)
+	}
+	key, err := jwtkey.NewFromFile(file, logger)
+	if err != nil {
+		logger.Fatal("loading the JWT signing key failed", zap.Error(err), zap.String("path", file))
+	}
+	return key
 }
 
 func validateRandomDelay(logger *zap.Logger) {

@@ -7,10 +7,17 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/golang-jwt/jwt/v4"
+	"go.uber.org/zap"
+
+	"github.com/stefanprodan/podinfo/pkg/fscache"
+	"github.com/stefanprodan/podinfo/pkg/jwtkey"
 )
 
 func TestTokenHandler(t *testing.T) {
@@ -41,7 +48,7 @@ func TestTokenHandler(t *testing.T) {
 
 func TestTokenGenerateHandler_EmptyBody(t *testing.T) {
 	srv := NewMockServer()
-	srv.config.JWTSecret = "test-secret"
+	srv.SetJWTKey(jwtkey.NewStatic("test-secret"))
 
 	req, _ := http.NewRequest(http.MethodPost, "/token", strings.NewReader(""))
 	rr := httptest.NewRecorder()
@@ -62,7 +69,7 @@ func TestTokenGenerateHandler_EmptyBody(t *testing.T) {
 
 func TestTokenValidateHandler(t *testing.T) {
 	srv := NewMockServer()
-	srv.config.JWTSecret = "test-secret"
+	srv.SetJWTKey(jwtkey.NewStatic("test-secret"))
 
 	genReq, _ := http.NewRequest(http.MethodPost, "/token", strings.NewReader("test-user"))
 	genRR := httptest.NewRecorder()
@@ -127,7 +134,7 @@ func TestTokenValidateHandler(t *testing.T) {
 		unexpiring, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwtCustomClaims{
 			Name:   "test-user",
 			Issuer: "podinfo",
-		}).SignedString([]byte(srv.config.JWTSecret))
+		}).SignedString([]byte("test-secret"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +150,7 @@ func TestTokenValidateHandler(t *testing.T) {
 
 	t.Run("wrong signing secret", func(t *testing.T) {
 		otherSrv := NewMockServer()
-		otherSrv.config.JWTSecret = "different-secret"
+		otherSrv.SetJWTKey(jwtkey.NewStatic("different-secret"))
 
 		req, _ := http.NewRequest(http.MethodGet, "/token/validate", nil)
 		req.Header.Set("Authorization", "Bearer "+tokenResp.Token)
@@ -154,4 +161,74 @@ func TestTokenValidateHandler(t *testing.T) {
 			t.Errorf("expected signature error, got: %s", rr.Body.String())
 		}
 	})
+}
+
+func TestTokenKeyRotation(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "jwt-secret")
+	if err := os.WriteFile(file, []byte("first"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	key, err := jwtkey.NewFromFile(file, zap.NewNop(), fscache.WithDebounce(20*time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = key.Close() })
+
+	srv := NewMockServer()
+	srv.SetJWTKey(key)
+
+	generate := func() string {
+		t.Helper()
+		rr := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodPost, "/token", strings.NewReader("test-user"))
+		http.HandlerFunc(srv.tokenGenerateHandler).ServeHTTP(rr, req)
+		var resp TokenResponse
+		if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp.Token
+	}
+	validate := func(token string) int {
+		rr := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodGet, "/token/validate", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		http.HandlerFunc(srv.tokenValidateHandler).ServeHTTP(rr, req)
+		return rr.Code
+	}
+	signedWith := func(token, secret string) bool {
+		_, err := jwtkey.NewStatic(secret).Parse(token, &jwtCustomClaims{})
+		return err == nil
+	}
+
+	before := generate()
+	if !signedWith(before, "first") {
+		t.Fatal("the token was not signed with the key file content")
+	}
+
+	if err := os.WriteFile(file, []byte("second"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for !signedWith(generate(), "second") {
+		if time.Now().After(deadline) {
+			t.Fatal("the rewritten key was not loaded")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if code := validate(before); code != http.StatusOK {
+		t.Errorf("token issued before the rotation: got status %d, want %d", code, http.StatusOK)
+	}
+
+	unrelated, err := jwtkey.NewStatic("unrelated").Sign(jwtCustomClaims{
+		Name:      "test-user",
+		Issuer:    "podinfo",
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := validate(unrelated); code != http.StatusUnauthorized {
+		t.Errorf("token signed with an unrelated key: got status %d, want %d", code, http.StatusUnauthorized)
+	}
 }

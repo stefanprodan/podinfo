@@ -4,12 +4,13 @@
 package http
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
+
+	"github.com/stefanprodan/podinfo/pkg/jwtkey"
 )
 
 type jwtCustomClaims struct {
@@ -41,7 +42,7 @@ func (s *Server) tokenGenerateHandler(w http.ResponseWriter, r *http.Request) {
 		user = string(body)
 	}
 
-	expiresAt := time.Now().Add(time.Minute * 1)
+	expiresAt := time.Now().Add(jwtkey.TokenLifetime)
 	claims := &jwtCustomClaims{
 		user,
 		jwt.RegisteredClaims{
@@ -50,8 +51,7 @@ func (s *Server) tokenGenerateHandler(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	t, err := token.SignedString([]byte(s.config.JWTSecret))
+	t, err := s.jwtKey.Sign(claims)
 	if err != nil {
 		s.ErrorResponse(w, r, err.Error(), http.StatusInternalServerError)
 		return
@@ -89,12 +89,7 @@ func (s *Server) tokenValidateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	claims := jwtCustomClaims{}
-	token, err := jwt.ParseWithClaims(bearerToken[1], &claims, func(token *jwt.Token) (any, error) {
-		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("invalid signing method")
-		}
-		return []byte(s.config.JWTSecret), nil
-	})
+	token, err := s.jwtKey.Parse(bearerToken[1], &claims)
 	if err != nil {
 		s.ErrorResponse(w, r, err.Error(), http.StatusUnauthorized)
 		return

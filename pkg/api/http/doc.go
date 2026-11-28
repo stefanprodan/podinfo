@@ -16,4 +16,7 @@
 // --port-metrics serves /metrics, /healthz and pprof on a port of their own.
 // Requests are traced with otelhttp and measured with Prometheus histograms
 // that carry trace exemplars.
+//
+// Tokens are signed with the configured secret, or with the key that
+// pkg/jwtkey reloads from --jwt-key-file.
 package http

@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -72,6 +73,22 @@ func TestGRPCTLSRequiresPort(t *testing.T) {
 	}
 	if want := "--grpc-tls requires --grpc-port"; !strings.Contains(out, want) {
 		t.Errorf("got output %q, want %q", out, want)
+	}
+}
+
+func TestJWTKeyFileInvalid(t *testing.T) {
+	empty := filepath.Join(t.TempDir(), "empty")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{filepath.Join(t.TempDir(), "missing"), empty} {
+		out, err := runMain(t, "--jwt-key-file="+file)
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 1 {
+			t.Errorf("%s: got error %v, want exit code 1", file, err)
+		}
+		if want := "loading the JWT signing key failed"; !strings.Contains(out, want) {
+			t.Errorf("%s: got output %q, want %q", file, out, want)
+		}
 	}
 }
 

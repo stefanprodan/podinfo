@@ -11,6 +11,6 @@
 // resync picks up edits the file system reports no event for. When a reload
 // fails the previous snapshot stays in place.
 //
-// podinfo uses it for the /configs endpoint and, through pkg/keypair, for
-// TLS key pairs.
+// podinfo uses it for the /configs endpoint, through pkg/keypair for TLS key
+// pairs and through pkg/jwtkey for the JWT signing key.
 package fscache
