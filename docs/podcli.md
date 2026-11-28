@@ -37,7 +37,7 @@ podcli echo grpc podinfo:9999 --rate=10 --connections=3 --reconnect-interval=1m
 It runs until `--duration` or until it is interrupted, and logs the stats every `--interval` and at the end:
 
 ```console
-INFO	interval stats	{"sent": 100, "ok": 98, "failed": 2, "dropped": 0, "p50": "610µs", "p99": "3.4ms", "codes": {"202":98,"503":2}, "last_error": "status code 503"}
+INFO	interval stats	{"sent": 100, "ok": 98, "failed": 2, "dropped": 0, "degraded": 0, "p50": "610µs", "p99": "3.4ms", "codes": {"202":98,"503":2}, "last_error": "status code 503"}
 ```
 
 | Flag                     | Default   | Description                                                                |
@@ -58,6 +58,22 @@ INFO	interval stats	{"sent": 100, "ok": 98, "failed": 2, "dropped": 0, "p50": "6
 Requests are sent on schedule without waiting for the previous ones. When the server is slow and `--max-inflight`
 requests are in flight, the requests that are due are counted as dropped. HTTP 2xx and gRPC `OK` responses count
 as ok, anything else as failed, and failed requests are not retried.
+
+When the target calls backends, podcli reads the failed backend calls from the response, at any depth: from an
+HTTP 2xx response with a JSON content type and an `X-Hostname` header, up to 64 KiB, and from the gRPC
+`EchoResponse`. A request with a failed backend call still counts as ok, with its latency:
+
+```console
+INFO	interval stats	{"sent": 50, "ok": 50, "failed": 0, "dropped": 0, "degraded": 50, "p50": "1.7ms", "p99": "2.9ms", "codes": {"200":50}, "backends_failed": {"http://payments:9898/echo":50}, "last_backend_error": "http://payments:9898/echo: Post \"http://payments:9898/echo\": dial tcp 10.96.122.242:9898: connect: connection refused"}
+```
+
+| Field                | Description                                                                         |
+|----------------------|-------------------------------------------------------------------------------------|
+| `degraded`           | The ok requests with at least one failed backend call, a subset of `ok`             |
+| `backends_failed`    | The failed calls per backend URL, absent when there are none                        |
+| `last_backend_error` | `<url>: <error>` of the last failed backend call of the interval, interval lines only |
+
+A response that is not from podinfo, does not decode or is over 64 KiB counts as no failed backend calls.
 
 Behind a Kubernetes Service a connection stays on one pod, so with the defaults all the requests reach the same pod.
 Use `--connections` to reach several pods at once, and `--reconnect-interval` to move the connections to other pods

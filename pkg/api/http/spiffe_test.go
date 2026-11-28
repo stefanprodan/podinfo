@@ -210,53 +210,46 @@ func startSPIFFEFrontend(t *testing.T, ca *spiffetest.CA, backendURL string, bac
 	return frontend
 }
 
-func callEcho(srv *Server) string {
-	req := httptest.NewRequest(http.MethodPost, "/api/echo", strings.NewReader("hello"))
-	rr := httptest.NewRecorder()
-	http.HandlerFunc(srv.echoHandler).ServeHTTP(rr, req)
-	return rr.Body.String()
-}
-
 func TestSPIFFEBackendMTLS(t *testing.T) {
 	ca := spiffetest.NewCA(t)
 
 	t.Run("authorized client and backend", func(t *testing.T) {
 		backendURL := startSPIFFEBackend(t, ca, clientID.String())
 		frontend := startSPIFFEFrontend(t, ca, backendURL, serverID)
-		if got := callEcho(frontend); !strings.Contains(got, "hello") || strings.Contains(got, "call failed") {
-			t.Fatalf("expected the backend to echo the payload, got: %s", got)
+		if got := postEcho(t, frontend).Backends[0]; got.Status != http.StatusAccepted || got.Error != "" {
+			t.Fatalf("expected the backend to echo the payload, got: %+v", got)
 		}
 	})
 
 	t.Run("same trust domain default", func(t *testing.T) {
 		backendURL := startSPIFFEBackend(t, ca)
 		frontend := startSPIFFEFrontend(t, ca, backendURL)
-		if got := callEcho(frontend); !strings.Contains(got, "hello") || strings.Contains(got, "call failed") {
-			t.Fatalf("expected a same trust domain backend to be accepted, got: %s", got)
+		if got := postEcho(t, frontend).Backends[0]; got.Status != http.StatusAccepted || got.Error != "" {
+			t.Fatalf("expected a same trust domain backend to be accepted, got: %+v", got)
 		}
 	})
 
 	t.Run("backend rejects the client", func(t *testing.T) {
 		backendURL := startSPIFFEBackend(t, ca, otherID.String())
 		frontend := startSPIFFEFrontend(t, ca, backendURL, serverID)
-		if got := callEcho(frontend); !strings.Contains(got, "call failed") {
-			t.Fatalf("expected the backend to reject the client, got: %s", got)
+		if got := postEcho(t, frontend).Backends[0]; got.Error == "" {
+			t.Fatalf("expected the backend to reject the client, got: %+v", got)
 		}
 	})
 
 	t.Run("client rejects the backend", func(t *testing.T) {
 		backendURL := startSPIFFEBackend(t, ca, clientID.String())
 		frontend := startSPIFFEFrontend(t, ca, backendURL, otherID)
-		if got := callEcho(frontend); !strings.Contains(got, "call failed") {
-			t.Fatalf("expected the client to reject the backend ID, got: %s", got)
+		if got := postEcho(t, frontend).Backends[0]; got.Error == "" {
+			t.Fatalf("expected the client to reject the backend ID, got: %+v", got)
 		}
 	})
 
 	t.Run("foreign trust domain backend", func(t *testing.T) {
 		backendURL := startSPIFFEBackend(t, spiffetest.NewCA(t), clientID.String())
 		frontend := startSPIFFEFrontend(t, ca, backendURL, serverID)
-		if got := callEcho(frontend); !strings.Contains(got, "call failed") {
-			t.Fatalf("expected the client to reject a backend from another CA, got: %s", got)
+		if got := postEcho(t, frontend).Backends[0]; got.Error == "" {
+			t.Fatalf("expected the client to reject a backend from another CA, got: %+v", got)
 		}
 	})
 }
@@ -276,13 +269,13 @@ func TestSPIFFEBackendTransport(t *testing.T) {
 	}))
 	defer plain.Close()
 	srv.config.BackendURL = []string{plain.URL}
-	if got := callEcho(srv); !strings.Contains(got, "plain") {
-		t.Fatalf("expected the http backend to be called, got: %s", got)
+	if got := postEcho(t, srv).Backends[0]; got.Status != http.StatusOK || got.Error != "" {
+		t.Fatalf("expected the http backend to be called, got: %+v", got)
 	}
 
 	srv.config.BackendURL = []string{"https://127.0.0.1:1/api/echo"}
-	if got := callEcho(srv); !strings.Contains(got, "not issued yet") {
-		t.Fatalf("expected the https backend call to wait for the SVID, got: %s", got)
+	if got := postEcho(t, srv).Backends[0]; got.Error != "SPIFFE X.509 SVID not issued yet" || got.Duration != "" {
+		t.Fatalf("expected the https backend call to wait for the SVID, got: %+v", got)
 	}
 }
 

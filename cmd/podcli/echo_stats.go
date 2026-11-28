@@ -13,21 +13,25 @@ import (
 )
 
 // echoStats counts the requests of the current report interval and of the
-// whole run, and keeps the last error of the interval.
+// whole run, and keeps the last error and the last failed backend call of the
+// interval.
 type echoStats struct {
-	mu       sync.Mutex
-	interval echoCounters
-	total    echoCounters
-	lastErr  error
+	mu             sync.Mutex
+	interval       echoCounters
+	total          echoCounters
+	lastErr        error
+	lastBackendErr *backendFailure
 }
 
 type echoCounters struct {
-	sent    int
-	ok      int
-	failed  int
-	dropped int
-	codes   map[string]int
-	latency latencyHistogram
+	sent           int
+	ok             int
+	failed         int
+	dropped        int
+	degraded       int
+	codes          map[string]int
+	backendsFailed map[string]int
+	latency        latencyHistogram
 }
 
 func newEchoStats() *echoStats {
@@ -51,19 +55,21 @@ func (s *echoStats) addDropped(n int) {
 	s.total.dropped += n
 }
 
-func (s *echoStats) addResult(code string, latency time.Duration, err error) {
+func (s *echoStats) addResult(code string, latency time.Duration, failures []backendFailure, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.interval.addResult(code, latency, err)
-	s.total.addResult(code, latency, err)
+	s.interval.addResult(code, latency, failures, err)
+	s.total.addResult(code, latency, failures, err)
 	if err != nil {
 		s.lastErr = err
+	} else if len(failures) > 0 {
+		s.lastBackendErr = &failures[len(failures)-1]
 	}
 }
 
 // logInterval logs the counters since the previous call and resets them, or
 // does nothing when no request was sent, dropped or completed since then.
-// The fields keep the codes map of the interval, which is replaced and not
+// The fields keep the maps of the interval, which are replaced and not
 // written again, so the logging runs without holding the lock.
 func (s *echoStats) logInterval() {
 	s.mu.Lock()
@@ -75,8 +81,12 @@ func (s *echoStats) logInterval() {
 	if s.lastErr != nil {
 		fields = append(fields, zap.String("last_error", s.lastErr.Error()))
 	}
+	if f := s.lastBackendErr; f != nil {
+		fields = append(fields, zap.String("last_backend_error", f.url+": "+f.err))
+	}
 	s.interval = echoCounters{codes: map[string]int{}}
 	s.lastErr = nil
+	s.lastBackendErr = nil
 	s.mu.Unlock()
 	logger.Info("interval stats", fields...)
 }
@@ -91,8 +101,8 @@ func (s *echoStats) logTotal() {
 }
 
 // addResult counts a request as failed when err is not nil, and only records
-// the latency of successful requests.
-func (c *echoCounters) addResult(code string, latency time.Duration, err error) {
+// the latency and the failed backend calls of successful requests.
+func (c *echoCounters) addResult(code string, latency time.Duration, failures []backendFailure, err error) {
 	c.codes[code]++
 	if err != nil {
 		c.failed++
@@ -100,6 +110,16 @@ func (c *echoCounters) addResult(code string, latency time.Duration, err error) 
 	}
 	c.ok++
 	c.latency.record(latency)
+	if len(failures) == 0 {
+		return
+	}
+	c.degraded++
+	if c.backendsFailed == nil {
+		c.backendsFailed = map[string]int{}
+	}
+	for _, f := range failures {
+		c.backendsFailed[f.url]++
+	}
 }
 
 func (c *echoCounters) fields() []zap.Field {
@@ -108,13 +128,18 @@ func (c *echoCounters) fields() []zap.Field {
 		zap.Int("ok", c.ok),
 		zap.Int("failed", c.failed),
 		zap.Int("dropped", c.dropped),
+		zap.Int("degraded", c.degraded),
 	}
 	if c.ok > 0 {
 		fields = append(fields,
 			zap.Duration("p50", c.latency.percentile(0.50)),
 			zap.Duration("p99", c.latency.percentile(0.99)))
 	}
-	return append(fields, zap.Any("codes", c.codes))
+	fields = append(fields, zap.Any("codes", c.codes))
+	if len(c.backendsFailed) > 0 {
+		fields = append(fields, zap.Any("backends_failed", c.backendsFailed))
+	}
+	return fields
 }
 
 // latencyBounds are the upper bounds of the latencyHistogram buckets: 1µs

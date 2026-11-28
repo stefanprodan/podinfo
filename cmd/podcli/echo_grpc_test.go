@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -26,11 +27,12 @@ import (
 	echov1 "github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1"
 )
 
-// testEchoServer answers with code, records the last request and counts the
+// testEchoServer answers with code and backends, records the last request and counts the
 // requests per client address.
 type testEchoServer struct {
 	echov1.UnimplementedEchoServiceServer
-	code codes.Code
+	code     codes.Code
+	backends []*echov1.Backend
 
 	mu    sync.Mutex
 	md    metadata.MD
@@ -51,7 +53,7 @@ func (s *testEchoServer) Echo(ctx context.Context, req *echov1.EchoRequest) (*ec
 	if s.code != codes.OK {
 		return nil, status.Error(s.code, "test failure")
 	}
-	return &echov1.EchoResponse{Body: req.GetBody()}, nil
+	return &echov1.EchoResponse{Body: req.GetBody(), Backends: s.backends}, nil
 }
 
 func (s *testEchoServer) peerCount() int {
@@ -135,7 +137,7 @@ func TestGRPCSenderStatus(t *testing.T) {
 	} {
 		t.Run(tt.want, func(t *testing.T) {
 			_, ln := startTestGRPCServer(t, "127.0.0.1:0", &testEchoServer{code: tt.code})
-			code, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), testEchoOptions()))
+			code, _, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), testEchoOptions()))
 			if code != tt.want || (err == nil) != (tt.code == codes.OK) {
 				t.Errorf("got %s %v, want %s", code, err, tt.want)
 			}
@@ -151,7 +153,7 @@ func TestGRPCSenderRequest(t *testing.T) {
 	opts.body = "test-body"
 	opts.headers = []string{"X-Test=a,b=c", "host=podinfo.test"}
 
-	if _, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), opts)); err != nil {
+	if _, _, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), opts)); err != nil {
 		t.Fatal(err)
 	}
 	impl.mu.Lock()
@@ -170,6 +172,22 @@ func TestGRPCSenderRequest(t *testing.T) {
 	}
 }
 
+func TestGRPCSenderBackendFailures(t *testing.T) {
+	t.Parallel()
+	_, ln := startTestGRPCServer(t, "127.0.0.1:0", &testEchoServer{backends: []*echov1.Backend{
+		{Url: "grpc://orders:9999", Hostname: "orders", Backends: []*echov1.Backend{
+			{Url: "grpc://payments:9999", Code: "Unavailable", Error: "connection refused"},
+		}},
+		{Url: "grpc://catalog:9999", Hostname: "catalog"},
+	}})
+
+	code, failures, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), testEchoOptions()))
+	want := []backendFailure{{url: "grpc://payments:9999", err: "connection refused"}}
+	if code != "OK" || err != nil || !slices.Equal(failures, want) {
+		t.Errorf("got %s %v %v, want OK and failures %v", code, failures, err, want)
+	}
+}
+
 func TestGRPCSenderTLS(t *testing.T) {
 	t.Parallel()
 	certs := httptest.NewTLSServer(http.NotFoundHandler())
@@ -179,11 +197,11 @@ func TestGRPCSenderTLS(t *testing.T) {
 
 	opts := testEchoOptions()
 	opts.tls = true
-	if code, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), opts)); code != "Unavailable" {
+	if code, _, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), opts)); code != "Unavailable" {
 		t.Errorf("got %s %v for an untrusted certificate, want Unavailable", code, err)
 	}
 	opts.skipVerify = true
-	if code, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), opts)); err != nil {
+	if code, _, err := sendOnce(t, newTestGRPCSender(t, ln.Addr().String(), opts)); err != nil {
 		t.Errorf("got %s %v with --insecure-skip-verify, want OK", code, err)
 	}
 }
@@ -192,7 +210,7 @@ func TestGRPCSenderReconnect(t *testing.T) {
 	t.Parallel()
 	_, ln := startTestGRPCServer(t, "127.0.0.1:0", &testEchoServer{})
 	sender := newTestGRPCSender(t, ln.Addr().String(), testEchoOptions())
-	if _, err := sendOnce(t, sender); err != nil {
+	if _, _, err := sendOnce(t, sender); err != nil {
 		t.Fatal(err)
 	}
 
@@ -200,7 +218,7 @@ func TestGRPCSenderReconnect(t *testing.T) {
 		if err := sender.reconnect(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := sendOnce(t, sender); err != nil {
+		if _, _, err := sendOnce(t, sender); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,7 +236,7 @@ func TestGRPCSenderConnections(t *testing.T) {
 	sender := newTestGRPCSender(t, ln.Addr().String(), opts)
 
 	for range 6 {
-		if _, err := sendOnce(t, sender); err != nil {
+		if _, _, err := sendOnce(t, sender); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -235,7 +253,7 @@ func TestGRPCSenderReconnectNotReady(t *testing.T) {
 	impl := &testEchoServer{}
 	_, ln := startTestGRPCServer(t, "127.0.0.1:0", impl)
 	sender := newTestGRPCSender(t, ln.Addr().String(), testEchoOptions())
-	if _, err := sendOnce(t, sender); err != nil {
+	if _, _, err := sendOnce(t, sender); err != nil {
 		t.Fatal(err)
 	}
 	ln.hold.Store(true)
@@ -249,7 +267,7 @@ func TestGRPCSenderReconnectNotReady(t *testing.T) {
 		t.Errorf("got %v, want a cancelled reconnect", err)
 	}
 	for range 3 {
-		if _, err := sendOnce(t, sender); err != nil {
+		if _, _, err := sendOnce(t, sender); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -268,12 +286,12 @@ func TestGRPCSenderServerRestart(t *testing.T) {
 	srv, ln := startTestGRPCServer(t, "127.0.0.1:0", impl)
 	addr := ln.Addr().String()
 	sender := newTestGRPCSender(t, addr, testEchoOptions())
-	if _, err := sendOnce(t, sender); err != nil {
+	if _, _, err := sendOnce(t, sender); err != nil {
 		t.Fatal(err)
 	}
 
 	srv.Stop()
-	if code, err := sendOnce(t, sender); code != "Unavailable" {
+	if code, _, err := sendOnce(t, sender); code != "Unavailable" {
 		t.Errorf("got %s %v with the server stopped, want Unavailable", code, err)
 	}
 	startTestGRPCServer(t, addr, impl)

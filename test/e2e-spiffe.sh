@@ -232,8 +232,10 @@ grpc_echo() {
 
 log "Checking the backend calls over SPIFFE mTLS"
 install_frontend "${PODINFO_ID}"
-[[ "$(http_echo | jq -r '.[0]')" == "ping" ]] || fail "the HTTP echo did not return the backend response"
-[[ "$(grpc_echo | jq -r '.backendResponses[0].body')" == "ping" ]] || fail "the gRPC echo did not return the backend response"
+http_echo | jq -e '.backends[0] | .status == 202 and .hostname != null and (has("error") | not)' >/dev/null \
+    || fail "the HTTP echo did not return the backend response"
+grpc_echo | jq -e '.backends[0] | .hostname != null and (has("error") | not)' >/dev/null \
+    || fail "the gRPC echo did not return the backend response"
 kubectl -n "${NAMESPACE}" logs "${POD}" | jq -e --arg id "${FRONTEND_ID}" \
     'select(.msg == "request started" and .spiffe_id == $id)' >/dev/null \
     || fail "podinfo did not log the frontend SPIFFE ID"
@@ -241,8 +243,8 @@ info "the frontend called podinfo over HTTPS and gRPC with ${FRONTEND_ID}"
 
 log "Checking that a backend SVID not in backendIDs is rejected"
 install_frontend "${OTHER_ID}"
-http_echo | jq -r '.[0]' | grep -q "unexpected ID" || fail "the HTTP echo accepted the backend"
-grpc_echo | jq -r '.backendResponses[0].error' | grep -q "unexpected ID" || fail "the gRPC echo accepted the backend"
+http_echo | jq -r '.backends[0].error' | grep -q "unexpected ID" || fail "the HTTP echo accepted the backend"
+grpc_echo | jq -r '.backends[0].error' | grep -q "unexpected ID" || fail "the gRPC echo accepted the backend"
 info "the frontend rejected the backend ${PODINFO_ID}"
 
 log "SUCCESS: all podinfo SPIFFE mTLS checks passed"

@@ -511,18 +511,18 @@ func TestEchoBackendErrorOnServerSpan(t *testing.T) {
 		name    string
 		backend string
 		url     string
-		body    string
+		err     string
 	}{
 		{
 			name:    "call failed",
 			backend: "http://podinfo:s3cret@backend.test:9898/echo?token=t0ken#frag",
 			url:     "http://backend.test:9898/echo",
-			body:    "call failed",
+			err:     `Post "http://backend.test:9898/echo": connection refused`,
 		},
 		{
 			name:    "invalid URL",
 			backend: "http://podinfo:s3cret@backend.test:9898/echo?token=t0ken\x7f",
-			body:    "call failed",
+			err:     "invalid URL",
 		},
 	}
 	for _, tt := range tests {
@@ -537,8 +537,12 @@ func TestEchoBackendErrorOnServerSpan(t *testing.T) {
 			rr := httptest.NewRecorder()
 			srv.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/echo", strings.NewReader("hello")))
 
-			if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), tt.body) {
-				t.Fatalf("got %d %q, want 200 with %q", rr.Code, rr.Body.String(), tt.body)
+			var res EchoResponse
+			if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil || rr.Code != http.StatusOK {
+				t.Fatalf("got %d %q, want 200 with an echo response: %v", rr.Code, rr.Body.String(), err)
+			}
+			if got := res.Backends[0].Error; got != tt.err {
+				t.Errorf("error %q, want %q", got, tt.err)
 			}
 			ended := spans.GetSpans()
 			servers := spansOfKind(ended, trace.SpanKindServer)

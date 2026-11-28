@@ -4,7 +4,6 @@
 package http
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,11 +13,15 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/stefanprodan/podinfo/pkg/api/limits"
 )
@@ -89,34 +92,197 @@ func TestEchoHandler_ContentType(t *testing.T) {
 	}
 }
 
-func TestEchoHandler_WithBackend(t *testing.T) {
-	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`"backend response"`))
-	}))
-	defer backend.Close()
-
+// newEchoServer starts a podinfo server that answers with hostname, after
+// applying opts to it, and returns it with its echo URL.
+func newEchoServer(t *testing.T, hostname string, backends []string, opts ...func(*Server)) (*Server, string) {
+	t.Helper()
 	srv := NewMockServer()
-	srv.config.BackendURL = []string{backend.URL}
+	srv.logger = zap.NewNop()
+	srv.config.Hostname = hostname
+	srv.config.BackendURL = backends
+	for _, opt := range opts {
+		opt(srv)
+	}
+	srv.setupHandler()
+	ts := httptest.NewServer(srv.handler)
+	t.Cleanup(ts.Close)
+	return srv, ts.URL + "/echo"
+}
 
-	req, _ := http.NewRequest(http.MethodPost, "/echo", strings.NewReader("hello"))
-	req.Header.Set("X-Request-ID", "test-123")
+// postEcho posts hello to the echo handler of srv and returns the decoded
+// response, failing the test unless it is a JSON 200 without a body in the
+// backend entries.
+func postEcho(t *testing.T, srv *Server) EchoResponse {
+	t.Helper()
 	rr := httptest.NewRecorder()
-	http.HandlerFunc(srv.echoHandler).ServeHTTP(rr, req)
-
+	http.HandlerFunc(srv.echoHandler).ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/echo", strings.NewReader("hello")))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("got status %d, want %d", rr.Code, http.StatusOK)
 	}
-	if !strings.Contains(rr.Body.String(), "backend response") {
-		t.Errorf("expected backend response in body, got: %s", rr.Body.String())
+	if ct := rr.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
+		t.Errorf("Content-Type = %q", ct)
 	}
-	if rr.Header().Get("X-Color") != "blue" {
-		t.Errorf("X-Color = %q, want %q", rr.Header().Get("X-Color"), "blue")
+	if got := rr.Header().Get("X-Color"); got != srv.config.UIColor {
+		t.Errorf("X-Color = %q, want %q", got, srv.config.UIColor)
+	}
+	var raw struct {
+		Backends []json.RawMessage `json:"backends"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	assertNoEntryBody(t, raw.Backends)
+	var res EchoResponse
+	if err := json.Unmarshal(rr.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+func assertNoEntryBody(t *testing.T, entries []json.RawMessage) {
+	t.Helper()
+	for _, e := range entries {
+		var entry struct {
+			Body     *json.RawMessage  `json:"body"`
+			Backends []json.RawMessage `json:"backends"`
+		}
+		if err := json.Unmarshal(e, &entry); err != nil {
+			t.Fatal(err)
+		}
+		if entry.Body != nil {
+			t.Errorf("backend entry has a body: %s", e)
+		}
+		assertNoEntryBody(t, entry.Backends)
+	}
+}
+
+// assertDuration checks that d is the protojson form of a
+// google.protobuf.Duration.
+func assertDuration(t *testing.T, d string) {
+	t.Helper()
+	parsed, err := time.ParseDuration(d)
+	if err != nil {
+		t.Fatalf("duration %q: %v", d, err)
+	}
+	want, err := protojson.Marshal(durationpb.New(parsed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if `"`+d+`"` != string(want) {
+		t.Errorf("duration %q, want %s", d, want)
+	}
+}
+
+func TestEchoHandler_WithBackend(t *testing.T) {
+	_, backend := newEchoServer(t, "backend", nil)
+	srv := NewMockServer()
+	srv.config.BackendURL = []string{backend}
+
+	res := postEcho(t, srv)
+	if res.Hostname != "localhost" || res.Body != "hello" {
+		t.Errorf("got hostname %q and body %q, want localhost and hello", res.Hostname, res.Body)
+	}
+	if len(res.Backends) != 1 {
+		t.Fatalf("got %d backends, want 1", len(res.Backends))
+	}
+	b := res.Backends[0]
+	if b.URL != backend || b.Status != http.StatusAccepted || b.Hostname != "backend" || b.Error != "" || b.Backends != nil {
+		t.Errorf("got %+v, want a 202 from backend at %s", b, backend)
+	}
+	assertDuration(t, b.Duration)
+}
+
+func TestEchoHandler_MultipleBackends(t *testing.T) {
+	_, backend1 := newEchoServer(t, "backend1", nil)
+	_, backend2 := newEchoServer(t, "backend2", nil)
+	srv := NewMockServer()
+	srv.config.BackendURL = []string{backend2, backend1}
+
+	res := postEcho(t, srv)
+	if len(res.Backends) != 2 {
+		t.Fatalf("got %d backends, want 2", len(res.Backends))
+	}
+	for i, want := range []struct{ url, hostname string }{{backend2, "backend2"}, {backend1, "backend1"}} {
+		if b := res.Backends[i]; b.URL != want.url || b.Hostname != want.hostname {
+			t.Errorf("backend %d is %s from %s, want %s from %s", i, b.Hostname, b.URL, want.hostname, want.url)
+		}
+	}
+}
+
+func TestEchoHandler_BackendChain(t *testing.T) {
+	_, leaf := newEchoServer(t, "leaf", nil)
+	_, middle := newEchoServer(t, "middle", []string{leaf})
+	srv := NewMockServer()
+	srv.config.BackendURL = []string{middle}
+
+	res := postEcho(t, srv)
+	if res.Body != "hello" {
+		t.Errorf("body %q, want hello", res.Body)
+	}
+	if len(res.Backends) != 1 || len(res.Backends[0].Backends) != 1 {
+		t.Fatalf("got %+v, want the leaf under the middle backend", res.Backends)
+	}
+	if m := res.Backends[0]; m.URL != middle || m.Status != http.StatusOK || m.Hostname != "middle" || m.Error != "" {
+		t.Errorf("got middle %+v", m)
+	}
+	l := res.Backends[0].Backends[0]
+	if l.URL != leaf || l.Status != http.StatusAccepted || l.Hostname != "leaf" || l.Error != "" || l.Backends != nil {
+		t.Errorf("got leaf %+v", l)
+	}
+	assertDuration(t, l.Duration)
+}
+
+func TestEchoHandler_FailureTwoHopsAway(t *testing.T) {
+	_, middle := newEchoServer(t, "middle", []string{"http://127.0.0.1:1/echo"})
+	srv := NewMockServer()
+	srv.config.BackendURL = []string{middle}
+
+	res := postEcho(t, srv)
+	if len(res.Backends) != 1 || len(res.Backends[0].Backends) != 1 {
+		t.Fatalf("got %+v, want the leaf under the middle backend", res.Backends)
+	}
+	if m := res.Backends[0]; m.Status != http.StatusOK || m.Error != "" {
+		t.Errorf("got middle %+v, want a 200 without error", m)
+	}
+	l := res.Backends[0].Backends[0]
+	if l.URL != "http://127.0.0.1:1/echo" || l.Status != 0 || l.Hostname != "" || !strings.Contains(l.Error, "connection refused") {
+		t.Errorf("got leaf %+v, want a refused connection", l)
+	}
+	assertDuration(t, l.Duration)
+}
+
+func TestEchoHandler_NotPodinfoBackend(t *testing.T) {
+	for _, tt := range []struct {
+		name, contentType, hostname, body string
+	}{
+		{name: "JSON without hostname", contentType: "application/json", body: `{"backends":[{"url":"http://other"}]}`},
+		{name: "not JSON", contentType: "text/plain", hostname: "other", body: `{"backends":[{"url":"http://other"}]}`},
+		{name: "invalid JSON", contentType: "application/json; charset=utf-8", hostname: "other", body: `{"backends":[`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tt.contentType)
+				if tt.hostname != "" {
+					w.Header().Set(hostnameHeader, tt.hostname)
+				}
+				_, _ = io.WriteString(w, tt.body)
+			}))
+			defer backend.Close()
+			srv := NewMockServer()
+			srv.config.BackendURL = []string{backend.URL}
+
+			b := postEcho(t, srv).Backends[0]
+			if b.Status != http.StatusOK || b.Hostname != tt.hostname || b.Error != "" || b.Backends != nil {
+				t.Errorf("got %+v, want a 200 from %q without backends", b, tt.hostname)
+			}
+			assertDuration(t, b.Duration)
+		})
 	}
 }
 
 func TestEchoHandler_BackendError(t *testing.T) {
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set(hostnameHeader, "backend")
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer backend.Close()
@@ -124,15 +290,74 @@ func TestEchoHandler_BackendError(t *testing.T) {
 	srv := NewMockServer()
 	srv.config.BackendURL = []string{backend.URL}
 
-	req, _ := http.NewRequest(http.MethodPost, "/echo", strings.NewReader("hello"))
-	rr := httptest.NewRecorder()
-	http.HandlerFunc(srv.echoHandler).ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("got status %d, want %d", rr.Code, http.StatusOK)
+	b := postEcho(t, srv).Backends[0]
+	if b.Status != http.StatusInternalServerError || b.Hostname != "backend" || b.Error != "response status code 500" {
+		t.Errorf("got %+v, want a 500 from backend", b)
 	}
-	if !strings.Contains(rr.Body.String(), "response status code 500") {
-		t.Errorf("expected error message in body, got: %s", rr.Body.String())
+	assertDuration(t, b.Duration)
+}
+
+func TestEchoHandler_BackendFaults(t *testing.T) {
+	t.Run("fault injection", func(t *testing.T) {
+		_, backend := newEchoServer(t, "backend", nil)
+		srv := NewMockServer()
+		srv.config.BackendURL = []string{backend}
+		faultInjection.Store(1)
+		defer faultInjection.Store(0)
+
+		b := postEcho(t, srv).Backends[0]
+		if b.Status != http.StatusInternalServerError || b.Hostname != "backend" || b.Error != "response status code 500" {
+			t.Errorf("got %+v, want a 500 from backend", b)
+		}
+	})
+
+	t.Run("random error", func(t *testing.T) {
+		_, backend := newEchoServer(t, "backend", nil, func(s *Server) { s.config.RandomError = true })
+		srv := NewMockServer()
+		srv.config.BackendURL = []string{backend}
+
+		for range 100 {
+			b := postEcho(t, srv).Backends[0]
+			if b.Error == "" {
+				continue
+			}
+			if b.Status < http.StatusBadRequest || b.Hostname != "backend" || b.Error != fmt.Sprintf("response status code %d", b.Status) {
+				t.Errorf("got %+v, want an error status from backend", b)
+			}
+			return
+		}
+		t.Fatal("no random error in 100 calls")
+	})
+}
+
+func TestEchoHandler_BackendRedirect(t *testing.T) {
+	var calls atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		calls.Add(1)
+	}))
+	defer target.Close()
+	backend := httptest.NewServer(http.RedirectHandler(target.URL, http.StatusFound))
+	defer backend.Close()
+
+	srv := NewMockServer()
+	srv.config.BackendURL = []string{backend.URL}
+
+	b := postEcho(t, srv).Backends[0]
+	if b.Status != http.StatusFound || b.Error != "response status code 302" {
+		t.Errorf("got %+v, want a 302", b)
+	}
+	if n := calls.Load(); n != 0 {
+		t.Errorf("redirect target called %d times", n)
+	}
+}
+
+func TestEchoHandler_NoRequestSent(t *testing.T) {
+	srv := NewMockServer()
+	srv.config.BackendURL = []string{"http://backend.test/echo\x7f"}
+
+	b := postEcho(t, srv).Backends[0]
+	if b.Error != "invalid URL" || b.Status != 0 || b.Duration != "" {
+		t.Errorf("got %+v, want an invalid URL without duration", b)
 	}
 }
 
@@ -140,15 +365,96 @@ func TestEchoHandler_BackendUnreachable(t *testing.T) {
 	srv := NewMockServer()
 	srv.config.BackendURL = []string{"http://127.0.0.1:1"}
 
-	req, _ := http.NewRequest(http.MethodPost, "/echo", strings.NewReader("hello"))
+	b := postEcho(t, srv).Backends[0]
+	if b.Status != 0 || !strings.Contains(b.Error, "connection refused") || strings.HasPrefix(b.Error, "backend") {
+		t.Errorf("got %+v, want a refused connection without status", b)
+	}
+	assertDuration(t, b.Duration)
+}
+
+func TestEchoHandler_Hostname(t *testing.T) {
+	srv := newInstrumentedServer("/podinfo")
+	for _, tt := range []struct {
+		path, body string
+		code       int
+		hostname   string
+	}{
+		{path: "/podinfo/echo", body: "hello", code: http.StatusAccepted, hostname: "localhost"},
+		{path: "/podinfo/api/echo/test", body: "hello", code: http.StatusAccepted, hostname: "localhost"},
+		{path: "/podinfo/api/echo", body: strings.Repeat("a", maxRequestBodySize+1), code: http.StatusRequestEntityTooLarge, hostname: "localhost"},
+		{path: "/podinfo/env", code: http.StatusOK},
+		{path: "/echo", code: http.StatusNotFound},
+	} {
+		rr := httptest.NewRecorder()
+		srv.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, tt.path, strings.NewReader(tt.body)))
+		if rr.Code != tt.code {
+			t.Errorf("%s: got status %d, want %d", tt.path, rr.Code, tt.code)
+		}
+		if got := rr.Header().Get(hostnameHeader); got != tt.hostname {
+			t.Errorf("%s: X-Hostname = %q, want %q", tt.path, got, tt.hostname)
+		}
+		if tt.code == http.StatusAccepted && rr.Body.String() != tt.body {
+			t.Errorf("%s: body %q, want %q", tt.path, rr.Body.String(), tt.body)
+		}
+	}
+}
+
+func TestEchoHandler_Cycle(t *testing.T) {
+	a, aURL := newEchoServer(t, "a", nil)
+	b, bURL := newEchoServer(t, "b", nil)
+	a.config.BackendURL = []string{bURL}
+	b.config.BackendURL = []string{aURL}
+
+	res := postEcho(t, a)
+	entries := res.Backends
+	for level := 1; level <= limits.MaxEchoDepth; level++ {
+		if len(entries) != 1 {
+			t.Fatalf("level %d has %d entries, want 1", level, len(entries))
+		}
+		if e := entries[0]; e.Status != http.StatusOK || e.Error != "" {
+			t.Fatalf("level %d: got %+v, want a 200 without error", level, e)
+		}
+		entries = entries[0].Backends
+	}
+	if len(entries) != 1 {
+		t.Fatalf("got %d entries below the max depth, want 1", len(entries))
+	}
+	want := EchoBackend{URL: entries[0].URL, Error: "max echo depth of 10 exceeded"}
+	if !reflect.DeepEqual(entries[0], want) {
+		t.Errorf("got %+v, want %+v", entries[0], want)
+	}
+}
+
+func TestEchoHandler_Depth(t *testing.T) {
+	backend, requests := newRecordingBackend(t)
+	srv := NewMockServer()
+	srv.config.BackendURL = []string{backend.URL}
+
+	for _, tt := range []struct{ depth, want string }{
+		{depth: "", want: "1"},
+		{depth: "3", want: "4"},
+		{depth: "9", want: "10"},
+		{depth: "-2", want: "1"},
+		{depth: "x", want: "1"},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/echo", strings.NewReader("hello"))
+		req.Header.Set(echoDepthHeader, tt.depth)
+		http.HandlerFunc(srv.echoHandler).ServeHTTP(httptest.NewRecorder(), req)
+		got := requests()
+		if got := got[len(got)-1].header.Get(echoDepthHeader); got != tt.want {
+			t.Errorf("depth %q forwarded as %q, want %q", tt.depth, got, tt.want)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/echo", strings.NewReader("hello"))
+	req.Header.Set(echoDepthHeader, "10")
 	rr := httptest.NewRecorder()
 	http.HandlerFunc(srv.echoHandler).ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("got status %d, want %d", rr.Code, http.StatusOK)
+	if n := len(requests()); n != 5 {
+		t.Errorf("backend got %d requests, want 5", n)
 	}
-	if !strings.Contains(rr.Body.String(), "call failed") {
-		t.Errorf("expected call failed in body, got: %s", rr.Body.String())
+	if !strings.Contains(rr.Body.String(), `"error": "max echo depth of 10 exceeded"`) {
+		t.Errorf("got %s, want the max depth error", rr.Body.String())
 	}
 }
 
@@ -166,24 +472,38 @@ func TestEchoHandler_BackendResponseTooLarge(t *testing.T) {
 	srv.logger = zap.NewNop()
 	srv.backend = newBackendClient(roundTripperFunc(func(r *http.Request) (*http.Response, error) {
 		size := int64(limits.MaxBackendResponseSize)
-		if r.URL.Host == "large.test" {
+		if strings.HasPrefix(r.URL.Host, "large") {
 			size++
 		}
-		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(io.LimitReader(fillReader{}, size))}, nil
+		resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}}
+		if !strings.HasSuffix(r.URL.Host, "echo.test") {
+			resp.Body = io.NopCloser(io.LimitReader(fillReader{}, size))
+			return resp, nil
+		}
+		prefix, suffix := `{"backends":[{"url":"http://leaf.test/echo"}],"body":"`, `"}`
+		resp.Header.Set("Content-Type", "application/json")
+		resp.Header.Set(hostnameHeader, "backend")
+		resp.Body = io.NopCloser(io.MultiReader(
+			strings.NewReader(prefix),
+			io.LimitReader(fillReader{}, size-int64(len(prefix)+len(suffix))),
+			strings.NewReader(suffix)))
+		return resp, nil
 	}))
 
 	for _, tt := range []struct {
 		backend  string
 		tooLarge bool
+		backends int
 	}{
 		{backend: "http://max.test/echo"},
 		{backend: "http://large.test/echo", tooLarge: true},
+		{backend: "http://max.echo.test/echo", backends: 1},
+		{backend: "http://large.echo.test/echo", tooLarge: true},
 	} {
 		srv.config.BackendURL = []string{tt.backend}
-		rr := httptest.NewRecorder()
-		http.HandlerFunc(srv.echoHandler).ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/echo", strings.NewReader("hello")))
-		if got := bytes.Contains(rr.Body.Bytes(), []byte("response body too large")); got != tt.tooLarge {
-			t.Errorf("%s: response too large = %v, want %v", tt.backend, got, tt.tooLarge)
+		b := postEcho(t, srv).Backends[0]
+		if got := b.Error == "response body too large"; got != tt.tooLarge || b.Status != http.StatusOK || len(b.Backends) != tt.backends {
+			t.Errorf("%s: got %+v, want response too large %v with %d backends", tt.backend, b, tt.tooLarge, tt.backends)
 		}
 	}
 }
@@ -206,32 +526,6 @@ func TestEchoHandler_ClientGone(t *testing.T) {
 	}
 	if n := observed.Len(); n != 0 {
 		t.Errorf("got %d errors for a canceled request: %v", n, observed.All())
-	}
-}
-
-func TestEchoHandler_MultipleBackends(t *testing.T) {
-	backend1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`"resp1"`))
-	}))
-	defer backend1.Close()
-
-	backend2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`"resp2"`))
-	}))
-	defer backend2.Close()
-
-	srv := NewMockServer()
-	srv.config.BackendURL = []string{backend1.URL, backend2.URL}
-
-	req, _ := http.NewRequest(http.MethodPost, "/echo", strings.NewReader("hello"))
-	rr := httptest.NewRecorder()
-	http.HandlerFunc(srv.echoHandler).ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Fatalf("got status %d, want %d", rr.Code, http.StatusOK)
-	}
-	if !strings.Contains(rr.Body.String(), "resp1") || !strings.Contains(rr.Body.String(), "resp2") {
-		t.Errorf("expected both backend responses, got: %s", rr.Body.String())
 	}
 }
 
@@ -316,7 +610,7 @@ func TestEchoBackendFailureHidesCredentials(t *testing.T) {
 		{"invalid escape", "http://podinfo:s3%zzcret@backend.test:9898/echo", "[invalid]", refused},
 		{"no host", "http:podinfo:s3cret@backend.test/echo", "[invalid]", refused},
 		{"error status", "http://podinfo:s3cret@backend.test:9898/echo?token=t0ken", "http://backend.test:9898/echo", unavailable},
-		{"success", "http://podinfo:s3cret@backend.test:9898/echo?token=t0ken", "pong", ok},
+		{"success", "http://podinfo:s3cret@backend.test:9898/echo?token=t0ken", "http://backend.test:9898/echo", ok},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			core, logs := observer.New(zap.DebugLevel)
