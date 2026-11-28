@@ -24,7 +24,8 @@ spec:
         - -c
         - |
           TOKEN=$(curl -sd 'test' ${PODINFO_SVC}/token | sed -n 's/.*"token": *"\([^"]*\)".*/\1/p') &&
-          curl -sH "Authorization: Bearer ${TOKEN}" ${PODINFO_SVC}/token/validate | grep test
+          curl -sH "Authorization: Bearer ${TOKEN}" ${PODINFO_SVC}/token/validate | grep test &&
+          curl -sSf ${PODINFO_SVC}/.well-known/jwks.json | grep '"keys"'
       env:
       - name: PODINFO_SVC
         value: "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.externalPort }}"

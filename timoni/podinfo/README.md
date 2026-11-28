@@ -331,8 +331,8 @@ With TLS, the cluster nodes and Sentinels must announce hostnames, see the
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `jwt.existingSecret.name` | `string` | unset | Existing Secret holding the JWT signing key of 32 bytes or more, reloaded when rotated |
-| `jwt.key` | `string` | `jwt-key` | Secret key that holds the signing key |
+| `jwt.existingSecret.name` | `string` | unset | Existing Secret with the JWT signing key, an HMAC key of 32 bytes or more or a PEM private key (RSA or EC P-256), reloaded when rotated |
+| `jwt.key` | `string` | `jwt-key` | Secret key that holds the signing key, `tls.key` for a `kubernetes.io/tls` Secret |
 | `jwt.issuer` | `string` | unset | Issuer (`iss`) of the JWT tokens, `podinfo` when unset |
 | `jwt.maxTTL` | `string` | unset | Longest lifetime a JWT token can be requested with, such as `24h`; `1h` when unset |
 

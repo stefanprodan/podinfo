@@ -220,7 +220,7 @@ func NewService(key *Key, opts ...Option) *Service {
 		opt(s)
 	}
 	s.parser = jwt.NewParser(
-		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg(), jwt.SigningMethodRS256.Alg(), jwt.SigningMethodES256.Alg()}),
 		jwt.WithIssuer(s.issuer),
 		jwt.WithExpirationRequired(),
 		jwt.WithIssuedAt(),
@@ -258,7 +258,7 @@ func (s *Service) Issue(req Request) (string, *Claims, error) {
 		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 		Extra:     req.Claims,
 	}
-	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.key.signing())
+	signed, err := s.key.sign(claims)
 	if err != nil {
 		return "", nil, err
 	}
@@ -277,10 +277,10 @@ func (s *Service) ttl(requested time.Duration) (time.Duration, error) {
 	return requested, nil
 }
 
-// Validate returns the claims of token when it is signed with HS256 by the
-// Service's key, has the issuer of the Service, was not issued in the future
-// and has not expired, give or take five seconds. A token with a date that
-// cannot be written as RFC 3339 is refused.
+// Validate returns the claims of token when it is signed by the Service's key
+// with the algorithm of that key, has the issuer of the Service, was not
+// issued in the future and has not expired, give or take five seconds. A
+// token with a date that cannot be written as RFC 3339 is refused.
 func (s *Service) Validate(token string) (*Claims, error) {
 	claims := &Claims{}
 	if _, err := s.parser.ParseWithClaims(token, claims, s.key.verification); err != nil {

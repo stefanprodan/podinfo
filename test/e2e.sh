@@ -24,8 +24,8 @@ spec:
   selfSigned: {}
 EOF
 
-kubectl create secret generic podinfo-jwt \
-    --from-literal=jwt-key=e2e-signing-key-of-at-least-32-bytes \
+openssl ecparam -name prime256v1 -genkey -noout | kubectl create secret generic podinfo-jwt \
+    --from-file=jwt-key=/dev/stdin \
     --namespace=default \
     --dry-run=client -o yaml | kubectl apply --server-side -f -
 
@@ -44,6 +44,8 @@ helm upgrade --install --wait podinfo ./charts/podinfo \
     --namespace=default
 
 helm test podinfo --logs
+
+kubectl exec deploy/podinfo --namespace=default -- curl -sSf http://localhost:9898/.well-known/jwks.json | grep '"crv": "P-256"'
 
 helm upgrade --install --wait valkey valkey \
     --repo https://valkey.io/valkey-helm/ \

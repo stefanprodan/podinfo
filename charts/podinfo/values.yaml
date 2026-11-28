@@ -100,7 +100,7 @@ otel:
   # the sampler argument, e.g. "0.1" for parentbased_traceidratio, requires sampler
   samplerArg: "" # @schema type:[string, number]
 
-# sign the JWT tokens with a key of at least 32 bytes read from a secret, a rotated key is reloaded
+# sign the JWT tokens with a key read from a secret, an HMAC key of at least 32 bytes or a PEM private key (RSA or EC P-256), a rotated key is reloaded
 jwt:
   # the name of the secret holding the signing key
   secretName: ""

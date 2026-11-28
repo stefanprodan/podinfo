@@ -74,7 +74,7 @@ gen-proto: ## Generate the gRPC stubs with buf.
 
 .PHONY: gen-swagger
 gen-swagger: ## Generate the Swagger spec from the HTTP API annotations.
-	go tool swag init -g server.go -d pkg/api/http -o pkg/api/http/docs --outputTypes json
+	go tool swag init -g server.go -d pkg/api/http -o pkg/api/http/docs --outputTypes json --parseDependencyLevel 1
 
 SWAGGER_UI_VERSION:=5.36.0
 SWAGGER_UI_SHA512:=2edebf29bd205e62dd89a6cb86fb28e157493fd57ba89581d33874833797515dfe08c393ccc9afa494525cdec40237f08b1c26a22f5ecc36cb1e27b10bb940f4

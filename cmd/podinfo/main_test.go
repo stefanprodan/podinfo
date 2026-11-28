@@ -7,7 +7,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"io"
 	"maps"
@@ -371,6 +377,124 @@ func TestJWTKeyFile(t *testing.T) {
 	}
 	if validated.GetToken() != "test" {
 		t.Errorf("got token name %q, want test", validated.GetToken())
+	}
+}
+
+func writePEM(t *testing.T, blockType string, der []byte) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "tls.key")
+	if err := os.WriteFile(file, pem.EncodeToMemory(&pem.Block{Type: blockType, Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+func TestJWTKeyFilePEM(t *testing.T) {
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalECPrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const issuer = "https://issuer.test"
+	httpAddr, grpcAddr := startMain(t, "--jwt-key-file="+writePEM(t, "EC PRIVATE KEY", der), "--jwt-issuer="+issuer)
+
+	get := func(method, route string, into any) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(context.Background(), method, "http://"+httpAddr+route, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("got status %d from %s", resp.StatusCode, route)
+		}
+		if err := json.NewDecoder(resp.Body).Decode(into); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var issued struct {
+		Token string `json:"token"`
+	}
+	get(http.MethodPost, "/token", &issued)
+	var set token.JWKS
+	get(http.MethodGet, "/.well-known/jwks.json", &set)
+
+	segment, _, _ := strings.Cut(issued.Token, ".")
+	raw, err := base64.RawURLEncoding.DecodeString(segment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var header struct {
+		Alg string `json:"alg"`
+		Kid string `json:"kid"`
+	}
+	if err := json.Unmarshal(raw, &header); err != nil {
+		t.Fatal(err)
+	}
+	if header.Alg != "ES256" || header.Kid == "" {
+		t.Fatalf("got token header %+v, want ES256 and a kid", header)
+	}
+	if len(set.Keys) != 1 || set.Keys[0].Kid != header.Kid {
+		t.Errorf("got JWKS %+v, want the key %s of the token", set, header.Kid)
+	}
+
+	conn, err := go_grpc.NewClient(grpcAddr, go_grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+issued.Token)
+	validated, err := tokenv1.NewTokenServiceClient(conn).TokenValidate(ctx, &tokenv1.TokenValidateRequest{})
+	if err != nil {
+		t.Fatalf("the gRPC server rejected the token issued over HTTP: %v", err)
+	}
+	if got := validated.GetIssuer(); got != issuer {
+		t.Errorf("got issuer %q, want %q", got, issuer)
+	}
+}
+
+func TestJWTKeyFilePEMInvalid(t *testing.T) {
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p384DER, err := x509.MarshalECPrivateKey(p384)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := x509.MarshalPKIXPublicKey(&p384.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		file string
+		want string
+	}{
+		{name: "P-384", file: writePEM(t, "EC PRIVATE KEY", p384DER), want: "only P-256 is supported"},
+		{name: "public key", file: writePEM(t, "PUBLIC KEY", public), want: "is not a private key"},
+		{name: "garbage", file: writePEM(t, "PRIVATE KEY", []byte("not a key")), want: "parsing the PEM private key failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := runMain(t, nil, "--jwt-key-file="+tt.file)
+			if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 1 {
+				t.Errorf("got error %v, want exit code 1", err)
+			}
+			for _, want := range []string{"loading the JWT signing key failed", "--jwt-key-file", tt.want} {
+				if !strings.Contains(out, want) {
+					t.Errorf("got output %q, want %q", out, want)
+				}
+			}
+		})
 	}
 }
 
