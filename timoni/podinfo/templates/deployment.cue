@@ -200,6 +200,12 @@ import (
 							if _config.jwt.maxTTL != _|_ {
 								"--jwt-max-ttl=\(_config.jwt.maxTTL)"
 							},
+							if _config.jwt.jwksURL != _|_ {
+								"--jwt-jwks-url=\(_config.jwt.jwksURL)"
+							},
+							if _config.jwt.audience != _|_ {
+								"--jwt-audience=\(_config.jwt.audience)"
+							},
 							for a in _config.extraArgs {a},
 						]
 						env: [

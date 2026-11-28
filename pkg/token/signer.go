@@ -36,7 +36,7 @@ type signer struct {
 	private any
 	public  any
 	jwk     *JWK
-	// demo marks the key built into podinfo.
+	// demo marks the key built into podinfo, whichever way it was given.
 	demo bool
 }
 
@@ -69,7 +69,7 @@ func newHMACSigner(secret []byte) (*signer, error) {
 	if len(secret) < MinKeyLength {
 		return nil, fmt.Errorf("the HMAC key is %d bytes, the minimum is %d", len(secret), MinKeyLength)
 	}
-	return &signer{method: jwt.SigningMethodHS256, private: secret, public: secret}, nil
+	return &signer{method: jwt.SigningMethodHS256, private: secret, public: secret, demo: bytes.Equal(secret, []byte(demoSecret))}, nil
 }
 
 // parseSigner reads the content of a key file: a PEM private key when it

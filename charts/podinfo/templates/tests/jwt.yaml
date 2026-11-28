@@ -23,10 +23,17 @@ spec:
         - sh
         - -c
         - |
-          TOKEN=$(curl -sd 'test' ${PODINFO_SVC}/token | sed -n 's/.*"token": *"\([^"]*\)".*/\1/p') &&
-          curl -sH "Authorization: Bearer ${TOKEN}" ${PODINFO_SVC}/token/validate | grep test &&
+          TOKEN=$(curl -sSf -H 'Content-Type: application/json' -d "${TOKEN_REQUEST}" ${PODINFO_SVC}/token | sed -n 's/.*"token": *"\([^"]*\)".*/\1/p') &&
+          test -n "${TOKEN}" &&
+          {{- if and .Values.jwt.jwksURL (not .Values.jwt.secretName) }}
+          test "$(curl -so /dev/null -w '%{http_code}' -H "Authorization: Bearer ${TOKEN}" ${PODINFO_SVC}/token/validate)" = 401 &&
+          {{- else }}
+          curl -sSf -H "Authorization: Bearer ${TOKEN}" ${PODINFO_SVC}/token/validate | grep '"sub": *"test"' &&
+          {{- end }}
           curl -sSf ${PODINFO_SVC}/.well-known/jwks.json | grep '"keys"'
       env:
+      - name: TOKEN_REQUEST
+        value: {{ dict "sub" "test" "aud" (compact (list .Values.jwt.audience)) | toJson | quote }}
       - name: PODINFO_SVC
         value: "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.externalPort }}"
   restartPolicy: Never

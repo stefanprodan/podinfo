@@ -6,6 +6,7 @@ package token
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,6 +40,10 @@ const (
 // the API caused: a TTL out of range, an empty audience or an extra claim
 // with no name or a reserved one.
 var ErrInvalidRequest = errors.New("invalid token request")
+
+// ErrAudience is wrapped by the error of Validate for a token that is valid
+// but lacks the audience of WithAudience.
+var ErrAudience = errors.New("the token lacks the audience")
 
 var errDateRange = fmt.Errorf("%w: a date is outside the years 0 to 9999", jwt.ErrTokenInvalidClaims)
 
@@ -187,12 +192,15 @@ type Request struct {
 	Claims map[string]any
 }
 
-// Service issues tokens signed with a Key and validates them against it.
+// Service issues tokens signed with a Key and validates them against it and,
+// with WithRemoteKeys, against the keys of a remote JWKS.
 type Service struct {
-	key    *Key
-	issuer string
-	maxTTL time.Duration
-	parser *jwt.Parser
+	key      *Key
+	remote   *RemoteKeys
+	issuer   string
+	audience string
+	maxTTL   time.Duration
+	parser   *jwt.Parser
 }
 
 // Option configures a Service. The options do not check their values, the
@@ -212,6 +220,21 @@ func WithMaxTTL(maxTTL time.Duration) Option {
 	return func(s *Service) { s.maxTTL = maxTTL }
 }
 
+// WithRemoteKeys makes Validate also accept the tokens signed by a key of
+// remote, which can be nil. Validate then rejects the tokens signed with the
+// key built into podinfo, which anyone can sign with: a Service that has no
+// other key accepts the tokens of remote only, see RemoteOnly. The Service
+// does not close remote.
+func WithRemoteKeys(remote *RemoteKeys) Option {
+	return func(s *Service) { s.remote = remote }
+}
+
+// WithAudience sets the audience every validated token must have, none when
+// empty.
+func WithAudience(audience string) Option {
+	return func(s *Service) { s.audience = audience }
+}
+
 // NewService returns a Service that signs and validates with key, with
 // DefaultIssuer and DefaultMaxTTL unless opts change them.
 func NewService(key *Key, opts ...Option) *Service {
@@ -227,6 +250,15 @@ func NewService(key *Key, opts ...Option) *Service {
 		jwt.WithLeeway(leeway),
 	)
 	return s
+}
+
+// RemoteOnly reports whether Validate rejects the tokens the Service issues:
+// it signs with the key built into podinfo, from DemoKey or from a secret or
+// a key file with the same bytes, and WithRemoteKeys gave it the keys of
+// another issuer. A key that the built-in one replaced less than a minute
+// ago is still accepted.
+func (s *Service) RemoteOnly() bool {
+	return s.remote != nil && s.key.demo()
 }
 
 // Issue returns a signed token for req and its claims: iss, sub, iat, exp,
@@ -281,9 +313,23 @@ func (s *Service) ttl(requested time.Duration) (time.Duration, error) {
 // with the algorithm of that key, has the issuer of the Service, was not
 // issued in the future and has not expired, give or take five seconds. A
 // token with a date that cannot be written as RFC 3339 is refused.
-func (s *Service) Validate(token string) (*Claims, error) {
+//
+// A token that no key of the Service verifies is checked in the same way
+// against the remote keys. With remote keys the key built into podinfo
+// verifies nothing. When the token names a kid the remote keys lack, Validate
+// can wait up to three seconds, or until ctx ends, for them to be fetched
+// again.
+//
+// The error wraps ErrAudience when the token is valid but lacks the audience
+// of WithAudience.
+func (s *Service) Validate(ctx context.Context, token string) (*Claims, error) {
 	claims := &Claims{}
-	if _, err := s.parser.ParseWithClaims(token, claims, s.key.verification); err != nil {
+	_, err := s.parser.ParseWithClaims(token, claims, s.key.verification(s.remote != nil))
+	if s.remote != nil && errors.Is(err, jwt.ErrTokenSignatureInvalid) {
+		claims = &Claims{}
+		_, err = s.parser.ParseWithClaims(token, claims, s.remote.verification(ctx))
+	}
+	if err != nil {
 		return nil, err
 	}
 	for _, date := range []*jwt.NumericDate{claims.ExpiresAt, claims.IssuedAt, claims.NotBefore} {
@@ -293,6 +339,9 @@ func (s *Service) Validate(token string) (*Claims, error) {
 		if _, err := date.Time.MarshalJSON(); err != nil {
 			return nil, errDateRange
 		}
+	}
+	if s.audience != "" && !claims.HasAudience(s.audience) {
+		return nil, fmt.Errorf("%w %q", ErrAudience, s.audience)
 	}
 	return claims, nil
 }

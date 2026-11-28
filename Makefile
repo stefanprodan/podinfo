@@ -56,7 +56,7 @@ lint-go: golangci-lint ## Lint the Go code with golangci-lint.
 
 .PHONY: lint-ui
 lint-ui: ## Lint the web UI with Biome.
-	biome ci .
+	biome ci ui
 
 .PHONY: lint-proto
 lint-proto: ## Lint the protos and check their formatting with buf.

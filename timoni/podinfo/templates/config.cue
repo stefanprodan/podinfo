@@ -104,6 +104,12 @@ import (
 		// The longest lifetime a token can be requested with, such
 		// as 24h; 1h when unset.
 		maxTTL?: string & =~"^([0-9]+(h|m|s))+$" & =~"[1-9]"
+		// The URL of the JWKS of another issuer, whose tokens are
+		// accepted next to the ones signed with the key. Without
+		// existingSecret only the tokens of that issuer are accepted.
+		jwksURL?: string & =~"^https?://.+$"
+		// The audience every validated token must have.
+		audience?: string & =~".+"
 
 		_guard: "valid"
 		_guard: [

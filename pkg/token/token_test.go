@@ -95,7 +95,7 @@ func TestIssueClaims(t *testing.T) {
 		t.Errorf("got payload %v, want %v", payload, want)
 	}
 
-	got, err := svc.Validate(signed)
+	got, err := svc.Validate(t.Context(), signed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,14 +169,14 @@ func TestValidateIssuer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := custom.Validate(signed); err != nil {
+	if _, err := custom.Validate(t.Context(), signed); err != nil {
 		t.Errorf("the service rejected its own token: %v", err)
 	}
 	for name, other := range map[string]*Service{
 		"default": NewService(key),
 		"another": NewService(key, WithIssuer("https://other.test")),
 	} {
-		if _, err := other.Validate(signed); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
+		if _, err := other.Validate(t.Context(), signed); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
 			t.Errorf("%s issuer: got %v, want %v", name, err, jwt.ErrTokenInvalidIssuer)
 		}
 	}
@@ -207,7 +207,7 @@ func TestValidateLeeway(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := svc.Validate(signed); !errors.Is(err, tt.want) {
+			if _, err := svc.Validate(t.Context(), signed); !errors.Is(err, tt.want) {
 				t.Errorf("got %v, want %v", err, tt.want)
 			}
 		})
@@ -244,7 +244,7 @@ func TestHasClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claims, err := svc.Validate(signed)
+	claims, err := svc.Validate(t.Context(), signed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +310,7 @@ func signPayload(t *testing.T, payload jwt.MapClaims) string {
 
 func TestValidateClaimNameCase(t *testing.T) {
 	exp := time.Now().Add(time.Minute).Unix()
-	claims, err := NewService(static(t, firstKey)).Validate(signPayload(t, jwt.MapClaims{
+	claims, err := NewService(static(t, firstKey)).Validate(t.Context(), signPayload(t, jwt.MapClaims{
 		"iss": "podinfo",
 		"exp": exp,
 		"Aud": "backend",
@@ -333,10 +333,10 @@ func TestValidateClaimNameCase(t *testing.T) {
 	}
 
 	svc := NewService(static(t, firstKey))
-	if _, err := svc.Validate(signPayload(t, jwt.MapClaims{"iss": "podinfo", "Exp": exp})); !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
+	if _, err := svc.Validate(t.Context(), signPayload(t, jwt.MapClaims{"iss": "podinfo", "Exp": exp})); !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
 		t.Errorf("Exp in place of exp: got %v, want %v", err, jwt.ErrTokenRequiredClaimMissing)
 	}
-	if _, err := svc.Validate(signPayload(t, jwt.MapClaims{"Iss": "podinfo", "exp": exp})); !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
+	if _, err := svc.Validate(t.Context(), signPayload(t, jwt.MapClaims{"Iss": "podinfo", "exp": exp})); !errors.Is(err, jwt.ErrTokenRequiredClaimMissing) {
 		t.Errorf("Iss in place of iss: got %v, want %v", err, jwt.ErrTokenRequiredClaimMissing)
 	}
 }
@@ -350,14 +350,14 @@ func TestValidateDateRange(t *testing.T) {
 		"nbf": {"iss": "podinfo", "exp": exp, "nbf": -99999999999999},
 	}
 	for name, payload := range tests {
-		if _, err := svc.Validate(signPayload(t, payload)); !errors.Is(err, jwt.ErrTokenInvalidClaims) {
+		if _, err := svc.Validate(t.Context(), signPayload(t, payload)); !errors.Is(err, jwt.ErrTokenInvalidClaims) {
 			t.Errorf("%s out of range: got %v, want %v", name, err, jwt.ErrTokenInvalidClaims)
 		}
 	}
 }
 
 func TestExtraStrings(t *testing.T) {
-	claims, err := NewService(static(t, firstKey)).Validate(signPayload(t, jwt.MapClaims{
+	claims, err := NewService(static(t, firstKey)).Validate(t.Context(), signPayload(t, jwt.MapClaims{
 		"iss":    "podinfo",
 		"exp":    time.Now().Add(time.Minute).Unix(),
 		"role":   "admin",
@@ -451,7 +451,7 @@ func TestValidate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			claims, err := svc.Validate(tt.token)
+			claims, err := svc.Validate(t.Context(), tt.token)
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("got %v, want %v", err, tt.want)
 			}

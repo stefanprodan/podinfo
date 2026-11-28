@@ -544,7 +544,7 @@ func TestClaimsWithEveryKind(t *testing.T) {
 				t.Errorf("got algorithm %v, want %s", got, alg)
 			}
 
-			claims, err := svc.Validate(signed)
+			claims, err := svc.Validate(t.Context(), signed)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -569,7 +569,7 @@ func TestClaimsWithEveryKind(t *testing.T) {
 			if _, _, err := svc.Issue(Request{TTL: maxTTL + time.Second}); !errors.Is(err, ErrInvalidRequest) {
 				t.Errorf("got %v for a ttl above the maximum, want %v", err, ErrInvalidRequest)
 			}
-			if _, err := NewService(k).Validate(signed); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
+			if _, err := NewService(k).Validate(t.Context(), signed); !errors.Is(err, jwt.ErrTokenInvalidIssuer) {
 				t.Errorf("got %v from a service with another issuer, want %v", err, jwt.ErrTokenInvalidIssuer)
 			}
 
@@ -585,10 +585,10 @@ func TestClaimsWithEveryKind(t *testing.T) {
 				}
 				return signed
 			}
-			if _, err := svc.Validate(expired(leeway - margin)); err != nil {
+			if _, err := svc.Validate(t.Context(), expired(leeway-margin)); err != nil {
 				t.Errorf("got %v for a token expired within the leeway", err)
 			}
-			if _, err := svc.Validate(expired(leeway + margin)); !errors.Is(err, jwt.ErrTokenExpired) {
+			if _, err := svc.Validate(t.Context(), expired(leeway+margin)); !errors.Is(err, jwt.ErrTokenExpired) {
 				t.Errorf("got %v for a token expired beyond the leeway, want %v", err, jwt.ErrTokenExpired)
 			}
 		})

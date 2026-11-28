@@ -74,7 +74,10 @@ func (s *tokenServer) TokenValidate(ctx context.Context, req *pb.TokenValidateRe
 		return nil, status.Error(codes.Unauthenticated, "authorization bearer token required")
 	}
 
-	claims, err := s.tokens.Validate(bearer)
+	claims, err := s.tokens.Validate(ctx, bearer)
+	if errors.Is(err, token.ErrAudience) {
+		return nil, status.Error(codes.PermissionDenied, err.Error())
+	}
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, err.Error())
 	}

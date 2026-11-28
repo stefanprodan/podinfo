@@ -335,6 +335,8 @@ With TLS, the cluster nodes and Sentinels must announce hostnames, see the
 | `jwt.key` | `string` | `jwt-key` | Secret key that holds the signing key, `tls.key` for a `kubernetes.io/tls` Secret |
 | `jwt.issuer` | `string` | unset | Issuer (`iss`) of the JWT tokens, `podinfo` when unset |
 | `jwt.maxTTL` | `string` | unset | Longest lifetime a JWT token can be requested with, such as `24h`; `1h` when unset |
+| `jwt.jwksURL` | `string` | unset | URL of the JWKS of another issuer, such as `http://frontend:9898/.well-known/jwks.json`; its JWT tokens are accepted too, and are the only ones accepted without `jwt.existingSecret` |
+| `jwt.audience` | `string` | unset | Audience (`aud`) every validated JWT token must have |
 
 ### UI values
 

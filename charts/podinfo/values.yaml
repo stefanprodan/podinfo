@@ -110,6 +110,11 @@ jwt:
   issuer: ""
   # the longest lifetime a token can be requested with, e.g. 24h, defaults to 1h
   maxTTL: "" # @schema pattern:^(([0-9]+[hms])*[0-9]*[1-9][0-9]*[hms]([0-9]+[hms])*)?$
+  # the URL of the JWKS of another issuer whose tokens are also accepted, e.g. http://frontend-podinfo:9898/.well-known/jwks.json
+  # without secretName only the tokens of that issuer are accepted, which the Helm test expects when the key is not set with secretName
+  jwksURL: "" # @schema pattern:^(https?://.+)?$
+  # the audience every validated token must have
+  audience: ""
 
 # enable tls on the podinfo service
 tls:
