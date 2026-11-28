@@ -16,6 +16,7 @@ for end-to-end testing and workshops.
 ### Features
 
 * [HTTP and gRPC API](docs/api.md) for testing clients, proxies and service meshes: echo, headers, status codes, delays, chunked responses, WebSockets and JWT tokens
+* [CLI](docs/podcli.md) with health checks for HTTP, TCP, TLS certificates, WebSocket and gRPC, and steady echo traffic over HTTP and gRPC
 * Chaining of instances over HTTP and gRPC, each one calls its backends and passes on the trace context, to simulate a microservices topology
 * Health checks (readiness and liveness)
 * Graceful shutdown on interrupt signals

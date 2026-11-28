@@ -305,23 +305,9 @@ func runCheckGRPC(_ *cobra.Command, args []string) error {
 	}
 	address := args[0]
 
-	if !grpcTLS && (grpcSkipVerify || grpcCert != "") {
-		return errors.New("--insecure-skip-verify, --cert and --key require --tls")
-	}
-
-	var creds grpc.DialOption
-	if grpcTLS {
-		tlsConfig := &tls.Config{InsecureSkipVerify: grpcSkipVerify} //nolint:gosec // set by the --insecure-skip-verify flag
-		if grpcCert != "" {
-			cert, err := tls.LoadX509KeyPair(grpcCert, grpcKey)
-			if err != nil {
-				return err
-			}
-			tlsConfig.Certificates = []tls.Certificate{cert}
-		}
-		creds = grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig))
-	} else {
-		creds = grpc.WithTransportCredentials(insecure.NewCredentials())
+	creds, err := grpcCredentials(grpcTLS, grpcSkipVerify, grpcCert, grpcKey)
+	if err != nil {
+		return err
 	}
 
 	return retryCheck(address, func() error {
@@ -351,6 +337,29 @@ func runCheckGRPC(_ *cobra.Command, args []string) error {
 			zap.String("status", resp.GetStatus().String()))
 		return nil
 	})
+}
+
+// grpcCredentials returns the transport credentials of the --tls,
+// --insecure-skip-verify, --cert and --key flags: plaintext without --tls,
+// and TLS with the client certificate from certFile and keyFile when certFile
+// is set.
+func grpcCredentials(useTLS, skipVerify bool, certFile, keyFile string) (grpc.DialOption, error) {
+	if !useTLS {
+		if skipVerify || certFile != "" {
+			return nil, errors.New("--insecure-skip-verify, --cert and --key require --tls")
+		}
+		return grpc.WithTransportCredentials(insecure.NewCredentials()), nil
+	}
+
+	tlsConfig := &tls.Config{InsecureSkipVerify: skipVerify} //nolint:gosec // set by the --insecure-skip-verify flag
+	if certFile != "" {
+		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+		if err != nil {
+			return nil, err
+		}
+		tlsConfig.Certificates = []tls.Certificate{cert}
+	}
+	return grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)), nil
 }
 
 // permanentError marks a check failure that retrying cannot fix.
