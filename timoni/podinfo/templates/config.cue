@@ -92,6 +92,14 @@ import (
 		][0]
 	}
 
+	// The JWT signing key (optional), from a key of an existing
+	// Secret; a rotated key is reloaded and the previous one is
+	// accepted for one more minute.
+	jwt?: {
+		existingSecret: name: string & =~".+"
+		key: *"jwt-key" | string & =~".+"
+	}
+
 	// OpenTelemetry export of traces, metrics and logs over OTLP
 	// (optional); the endpoint is required when enabled. The resource
 	// carries the Kubernetes attributes set from the downward API,

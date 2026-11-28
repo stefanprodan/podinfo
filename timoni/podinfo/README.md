@@ -327,6 +327,13 @@ variables; load them from an existing Secret with `envFrom`.
 With TLS, the cluster nodes and Sentinels must announce hostnames, see the
 [cache guide](https://github.com/stefanprodan/podinfo/blob/master/docs/cache.md#cluster-and-sentinel-with-tls).
 
+### JWT values
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `jwt.existingSecret.name` | `string` | unset | Existing Secret holding the JWT signing key, a rotated key is reloaded without a restart |
+| `jwt.key` | `string` | `jwt-key` | Secret key that holds the signing key |
+
 ### UI values
 
 | Key | Type | Default | Description |

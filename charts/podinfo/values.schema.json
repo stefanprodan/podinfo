@@ -684,6 +684,18 @@
       },
       "additionalProperties": false
     },
+    "jwt": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "secretName": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
     "logLevel": {
       "type": "string",
       "enum": [
