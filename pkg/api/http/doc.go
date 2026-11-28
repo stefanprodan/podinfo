@@ -17,6 +17,6 @@
 // Requests are traced with otelhttp and measured with Prometheus histograms
 // that carry trace exemplars.
 //
-// Tokens are signed with the configured secret, or with the key that
-// pkg/jwtkey reloads from --jwt-key-file.
+// Tokens are issued and validated by pkg/token, with the built-in demo key
+// unless SetTokenService replaces it.
 package http

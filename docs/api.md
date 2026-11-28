@@ -56,11 +56,14 @@ Errors are returned with their HTTP status code and a JSON body with the `code` 
 * `/token.v1.TokenService/TokenGenerate` issues a JWT token valid for one minute
 * `/token.v1.TokenService/TokenValidate` validates the JWT token
 
-The HTTP and gRPC tokens are signed with a built-in demo key, unless `PODINFO_JWT_SECRET` or `--jwt-key-file` is set.
+The HTTP and gRPC tokens are signed with HS256 and a built-in demo key, unless `PODINFO_JWT_SECRET` or `--jwt-key-file` is set.
+Tokens signed with another algorithm, HS384 and HS512 included, are not valid.
 The file content is the key as is, including a trailing newline. It is reloaded when it changes, so a mounted
 Kubernetes Secret can be rotated without a restart, and the replaced key is accepted for one more minute.
 Replicas pick up a rotated Secret at different moments. Until all of them have it, a token issued by one replica
 can be rejected by another.
+A key shorter than 32 bytes is rejected: podinfo does not start with one, and when the key file is rewritten with one,
+podinfo keeps the current key.
 
 ## Limits
 

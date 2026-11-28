@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,11 +36,16 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	"go.uber.org/zap"
+	go_grpc "google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/stefanprodan/podinfo/pkg/api/grpc"
+	tokenv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
 	podinfohttp "github.com/stefanprodan/podinfo/pkg/api/http"
 	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/pkg/token"
 )
 
 const runMainEnv = "TEST_RUN_MAIN"
@@ -54,20 +60,93 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func runMain(t *testing.T, args ...string) (string, error) {
+func mainCmd(ctx context.Context, t *testing.T, env []string, args ...string) *exec.Cmd {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
 	dir := t.TempDir()
 	args = append([]string{"--host=127.0.0.1", "--port=0", "--artifact-path=", "--data-path=" + dir, "--config-path=" + dir}, args...)
 	cmd := exec.CommandContext(ctx, os.Args[0], args...) //nolint:gosec // re-executes the test binary
-	cmd.Env = []string{runMainEnv + "=1", "OTEL_SDK_DISABLED=true"}
-	out, err := cmd.CombinedOutput()
+	cmd.Env = append([]string{runMainEnv + "=1", "OTEL_SDK_DISABLED=true"}, env...)
+	return cmd
+}
+
+func runMain(t *testing.T, env []string, args ...string) (string, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	out, err := mainCmd(ctx, t, env, args...).CombinedOutput()
 	return string(out), err
 }
 
+func freeAddr(t *testing.T) (addr, port string) {
+	t.Helper()
+	l, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	_, port, err = net.SplitHostPort(l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l.Addr().String(), port
+}
+
+// startMain runs main with an HTTP and a gRPC port until the test ends, and
+// returns their addresses once podinfo is ready.
+func startMain(t *testing.T, args ...string) (httpAddr, grpcAddr string) {
+	t.Helper()
+	httpAddr, httpPort := freeAddr(t)
+	grpcAddr, grpcPort := freeAddr(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	t.Cleanup(cancel)
+
+	var out bytes.Buffer
+	cmd := mainCmd(ctx, t, nil, append([]string{"--port=" + httpPort, "--grpc-port=" + grpcPort, "--level=debug"}, args...)...)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(exited)
+	}()
+	stop := func() {
+		http.DefaultClient.CloseIdleConnections()
+		_ = cmd.Process.Signal(os.Interrupt)
+		select {
+		case <-exited:
+		case <-time.After(10 * time.Second):
+			cancel()
+			<-exited
+		}
+	}
+	t.Cleanup(stop)
+
+	for {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+httpAddr+"/readyz", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp, err := http.DefaultClient.Do(req); err == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return httpAddr, grpcAddr
+			}
+		}
+		select {
+		case <-exited:
+			t.Fatalf("podinfo exited before it was ready: %s", out.String())
+		case <-ctx.Done():
+			stop()
+			t.Fatalf("podinfo was not ready in time: %s", out.String())
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
+
 func TestGRPCTLSRequiresPort(t *testing.T) {
-	out, err := runMain(t, "--grpc-tls")
+	out, err := runMain(t, nil, "--grpc-tls")
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 1 {
 		t.Errorf("got error %v, want exit code 1", err)
 	}
@@ -82,13 +161,99 @@ func TestJWTKeyFileInvalid(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, file := range []string{filepath.Join(t.TempDir(), "missing"), empty} {
-		out, err := runMain(t, "--jwt-key-file="+file)
+		out, err := runMain(t, nil, "--jwt-key-file="+file)
 		if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 1 {
 			t.Errorf("%s: got error %v, want exit code 1", file, err)
 		}
 		if want := "loading the JWT signing key failed"; !strings.Contains(out, want) {
 			t.Errorf("%s: got output %q, want %q", file, out, want)
 		}
+	}
+}
+
+func TestJWTKeyTooShort(t *testing.T) {
+	const short = "0123456789-0123456789-012345678"
+	dir := t.TempDir()
+	file := filepath.Join(dir, "jwt-key")
+	if err := os.WriteFile(file, []byte(short), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("jwt-secret: "+short+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		source string
+		env    []string
+		args   []string
+	}{
+		{source: "--jwt-key-file", args: []string{"--jwt-key-file=" + file}},
+		{source: "PODINFO_JWT_SECRET", env: []string{"PODINFO_JWT_SECRET=" + short}},
+		{source: "jwt-secret in the config file", args: []string{"--config-path=" + dir}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.source, func(t *testing.T) {
+			out, err := runMain(t, tt.env, tt.args...)
+			if exitErr, ok := errors.AsType[*exec.ExitError](err); !ok || exitErr.ExitCode() != 1 {
+				t.Errorf("got error %v, want exit code 1", err)
+			}
+			for _, want := range []string{"loading the JWT signing key failed", tt.source, "the minimum is 32"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("got output %q, want %q", out, want)
+				}
+			}
+			if strings.Contains(out, short) {
+				t.Errorf("the output contains the key: %q", out)
+			}
+		})
+	}
+}
+
+func TestJWTKeyFile(t *testing.T) {
+	const secret = "key-file-0123456789-0123456789-0123456789"
+	file := filepath.Join(t.TempDir(), "jwt-key")
+	if err := os.WriteFile(file, []byte(secret), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	httpAddr, grpcAddr := startMain(t, "--jwt-key-file="+file)
+
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://"+httpAddr+"/token", strings.NewReader("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("got status %d from /token", resp.StatusCode)
+	}
+	var issued podinfohttp.TokenResponse
+	if err := json.NewDecoder(resp.Body).Decode(&issued); err != nil {
+		t.Fatal(err)
+	}
+
+	key, err := token.NewStatic(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := token.NewService(key).Validate(issued.Token); err != nil {
+		t.Errorf("the HTTP server did not sign with the key file content: %v", err)
+	}
+
+	conn, err := go_grpc.NewClient(grpcAddr, go_grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+issued.Token)
+	validated, err := tokenv1.NewTokenServiceClient(conn).TokenValidate(ctx, &tokenv1.TokenValidateRequest{})
+	if err != nil {
+		t.Fatalf("the gRPC server rejected the token issued over HTTP: %v", err)
+	}
+	if validated.GetToken() != "test" {
+		t.Errorf("got token name %q, want test", validated.GetToken())
 	}
 }
 

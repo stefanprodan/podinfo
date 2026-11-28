@@ -13,12 +13,26 @@ import (
 	"testing"
 	"time"
 
-	"github.com/golang-jwt/jwt/v4"
+	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/zap"
 
 	"github.com/stefanprodan/podinfo/pkg/fscache"
-	"github.com/stefanprodan/podinfo/pkg/jwtkey"
+	"github.com/stefanprodan/podinfo/pkg/token"
 )
+
+const (
+	testSecret  = "test-secret-0123456789-0123456789"
+	otherSecret = "other-secret-0123456789-0123456789"
+)
+
+func tokenService(t *testing.T, secret string) *token.Service {
+	t.Helper()
+	key, err := token.NewStatic(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token.NewService(key)
+}
 
 func TestTokenHandler(t *testing.T) {
 	req, err := http.NewRequest(http.MethodPost, "/token", strings.NewReader("test-user"))
@@ -37,18 +51,18 @@ func TestTokenHandler(t *testing.T) {
 			status, http.StatusOK)
 	}
 
-	var token TokenResponse
-	if err := json.Unmarshal(rr.Body.Bytes(), &token); err != nil {
+	var result TokenResponse
+	if err := json.Unmarshal(rr.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if token.Token == "" {
+	if result.Token == "" {
 		t.Error("handler returned no token")
 	}
 }
 
 func TestTokenGenerateHandler_EmptyBody(t *testing.T) {
 	srv := NewMockServer()
-	srv.SetJWTKey(jwtkey.NewStatic("test-secret"))
+	srv.SetTokenService(tokenService(t, testSecret))
 
 	req, _ := http.NewRequest(http.MethodPost, "/token", strings.NewReader(""))
 	rr := httptest.NewRecorder()
@@ -69,7 +83,7 @@ func TestTokenGenerateHandler_EmptyBody(t *testing.T) {
 
 func TestTokenValidateHandler(t *testing.T) {
 	srv := NewMockServer()
-	srv.SetJWTKey(jwtkey.NewStatic("test-secret"))
+	srv.SetTokenService(tokenService(t, testSecret))
 
 	genReq, _ := http.NewRequest(http.MethodPost, "/token", strings.NewReader("test-user"))
 	genRR := httptest.NewRecorder()
@@ -131,10 +145,10 @@ func TestTokenValidateHandler(t *testing.T) {
 	})
 
 	t.Run("token without expiry", func(t *testing.T) {
-		unexpiring, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwtCustomClaims{
+		unexpiring, err := jwt.NewWithClaims(jwt.SigningMethodHS256, token.Claims{
 			Name:   "test-user",
 			Issuer: "podinfo",
-		}).SignedString([]byte("test-secret"))
+		}).SignedString([]byte(testSecret))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,9 +162,28 @@ func TestTokenValidateHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("token signed with HS384", func(t *testing.T) {
+		hs384, err := jwt.NewWithClaims(jwt.SigningMethodHS384, token.Claims{
+			Name:      "test-user",
+			Issuer:    "podinfo",
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)),
+		}).SignedString([]byte(testSecret))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, _ := http.NewRequest(http.MethodGet, "/token/validate", nil)
+		req.Header.Set("Authorization", "Bearer "+hs384)
+		rr := httptest.NewRecorder()
+		http.HandlerFunc(srv.tokenValidateHandler).ServeHTTP(rr, req)
+
+		if rr.Code != http.StatusUnauthorized {
+			t.Fatalf("got status %d, want %d", rr.Code, http.StatusUnauthorized)
+		}
+	})
+
 	t.Run("wrong signing secret", func(t *testing.T) {
 		otherSrv := NewMockServer()
-		otherSrv.SetJWTKey(jwtkey.NewStatic("different-secret"))
+		otherSrv.SetTokenService(tokenService(t, otherSecret))
 
 		req, _ := http.NewRequest(http.MethodGet, "/token/validate", nil)
 		req.Header.Set("Authorization", "Bearer "+tokenResp.Token)
@@ -165,17 +198,17 @@ func TestTokenValidateHandler(t *testing.T) {
 
 func TestTokenKeyRotation(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "jwt-secret")
-	if err := os.WriteFile(file, []byte("first"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(testSecret), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	key, err := jwtkey.NewFromFile(file, zap.NewNop(), fscache.WithDebounce(20*time.Millisecond))
+	key, err := token.NewFromFile(file, zap.NewNop(), fscache.WithDebounce(20*time.Millisecond))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = key.Close() })
 
 	srv := NewMockServer()
-	srv.SetJWTKey(key)
+	srv.SetTokenService(token.NewService(key))
 
 	generate := func() string {
 		t.Helper()
@@ -188,28 +221,28 @@ func TestTokenKeyRotation(t *testing.T) {
 		}
 		return resp.Token
 	}
-	validate := func(token string) int {
+	validate := func(signed string) int {
 		rr := httptest.NewRecorder()
 		req, _ := http.NewRequest(http.MethodGet, "/token/validate", nil)
-		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Authorization", "Bearer "+signed)
 		http.HandlerFunc(srv.tokenValidateHandler).ServeHTTP(rr, req)
 		return rr.Code
 	}
-	signedWith := func(token, secret string) bool {
-		_, err := jwtkey.NewStatic(secret).Parse(token, &jwtCustomClaims{})
+	signedWith := func(signed, secret string) bool {
+		_, err := tokenService(t, secret).Validate(signed)
 		return err == nil
 	}
 
 	before := generate()
-	if !signedWith(before, "first") {
+	if !signedWith(before, testSecret) {
 		t.Fatal("the token was not signed with the key file content")
 	}
 
-	if err := os.WriteFile(file, []byte("second"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(otherSecret), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(30 * time.Second)
-	for !signedWith(generate(), "second") {
+	for !signedWith(generate(), otherSecret) {
 		if time.Now().After(deadline) {
 			t.Fatal("the rewritten key was not loaded")
 		}
@@ -220,11 +253,7 @@ func TestTokenKeyRotation(t *testing.T) {
 		t.Errorf("token issued before the rotation: got status %d, want %d", code, http.StatusOK)
 	}
 
-	unrelated, err := jwtkey.NewStatic("unrelated").Sign(jwtCustomClaims{
-		Name:      "test-user",
-		Issuer:    "podinfo",
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute)),
-	})
+	unrelated, _, err := tokenService(t, "unrelated-secret-0123456789-0123456789").Issue("test-user")
 	if err != nil {
 		t.Fatal(err)
 	}
