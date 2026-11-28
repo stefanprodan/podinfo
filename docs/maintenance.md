@@ -146,7 +146,7 @@ action in `release.yml` and is set by hand.
 
 The `e2e` workflow tests the rest on Kubernetes Kind: `kind-helm` runs `test/e2e.sh` with the
 chart's Redis over TLS, `kind-spiffe` runs `test/e2e-spiffe.sh`, `kind-otel` runs
-`test/e2e-otel.sh`, and `kind-timoni` applies `deploy/bases/cache`.
+`test/e2e-otel.sh`, and `kind-timoni` applies `deploy/bases/cache` and runs `test/e2e-timoni.sh`.
 
 ## Timoni vendored schemas
 

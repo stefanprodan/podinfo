@@ -274,3 +274,9 @@ extraEnvs:
 ```
 
 The [OpenTelemetry guide](https://github.com/stefanprodan/podinfo/blob/master/docs/opentelemetry.md) lists the variables podinfo reads and what it exports.
+
+## JWT
+
+With `jwt.secretName`, podinfo signs its JWT tokens with the key of that Secret, and with `jwt.jwksURL` it also
+validates the tokens of another issuer. The [JWT guide](https://github.com/stefanprodan/podinfo/blob/master/docs/jwt.md)
+covers the keys, their rotation and a demo with a frontend and a backend release.
