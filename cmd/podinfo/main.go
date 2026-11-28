@@ -79,7 +79,7 @@ func main() {
 	fs.String("cache-sentinel-primary", "", "name of the primary monitored by Sentinel (what Redis calls the master name); the --cache-server addresses are then the Sentinels")
 	fs.String("cache-ca-file", "", "PEM CA bundle that verifies the cache server certificate instead of the system roots")
 	fs.String("cache-cert-path", "", "directory with the tls.crt and tls.key client key pair presented to the cache server, a rotated pair is used for new connections; requires a rediss:// or valkeys:// --cache-server")
-	fs.String("jwt-key-file", "", "file with the JWT signing key of at least 32 bytes, reloaded when it changes; replaces PODINFO_JWT_SECRET")
+	fs.String("jwt-key-file", "", "file with the JWT signing key, an HMAC key of at least 32 bytes or a PEM private key (RSA or EC P-256), reloaded when it changes; replaces PODINFO_JWT_SECRET")
 	fs.String("jwt-issuer", token.DefaultIssuer, "iss claim of the issued JWT tokens, required of the validated ones")
 	fs.Duration("jwt-max-ttl", token.DefaultMaxTTL, "longest lifetime a JWT token can be requested with, at least 1s")
 	fs.String("otel-service-name", "", "deprecated, use OTEL_SERVICE_NAME")
@@ -173,6 +173,7 @@ func main() {
 
 	tokenOpts := tokenOptions(logger)
 	jwtKey := loadJWTKey(logger)
+	logger.Info("loaded the JWT signing key", jwtKey.LogFields()...)
 	tokens := token.NewService(jwtKey, tokenOpts...)
 	srv.SetTokenService(tokens)
 

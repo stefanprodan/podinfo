@@ -46,6 +46,44 @@
                 }
             }
         },
+        "/.well-known/jwks.json": {
+            "get": {
+                "description": "returns the public keys that validate the JWT tokens, the current one and the ones replaced less than a minute ago, or no keys when the tokens are signed with an HMAC key",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "HTTP API"
+                ],
+                "summary": "JSON Web Key Set",
+                "responses": {
+                    "200": {
+                        "description": "the key set, no body for HEAD",
+                        "schema": {
+                            "$ref": "#/definitions/token.JWKS"
+                        }
+                    }
+                }
+            },
+            "head": {
+                "description": "returns the public keys that validate the JWT tokens, the current one and the ones replaced less than a minute ago, or no keys when the tokens are signed with an HMAC key",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "HTTP API"
+                ],
+                "summary": "JSON Web Key Set",
+                "responses": {
+                    "200": {
+                        "description": "the key set, no body for HEAD",
+                        "schema": {
+                            "$ref": "#/definitions/token.JWKS"
+                        }
+                    }
+                }
+            }
+        },
         "/api/echo": {
             "post": {
                 "description": "echos the posted content, or when backend URLs are set posts it to each backend and returns their responses",
@@ -1513,6 +1551,49 @@
                 },
                 "sub": {
                     "type": "string"
+                }
+            }
+        },
+        "token.JWK": {
+            "type": "object",
+            "properties": {
+                "alg": {
+                    "type": "string"
+                },
+                "crv": {
+                    "type": "string"
+                },
+                "e": {
+                    "type": "string"
+                },
+                "kid": {
+                    "type": "string"
+                },
+                "kty": {
+                    "type": "string"
+                },
+                "n": {
+                    "type": "string"
+                },
+                "use": {
+                    "type": "string"
+                },
+                "x": {
+                    "type": "string"
+                },
+                "y": {
+                    "type": "string"
+                }
+            }
+        },
+        "token.JWKS": {
+            "type": "object",
+            "properties": {
+                "keys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/token.JWK"
+                    }
                 }
             }
         }
