@@ -15,7 +15,7 @@ for end-to-end testing and workshops.
 
 ### Features
 
-* [HTTP and gRPC API](docs/api.md) for testing clients, proxies and service meshes: echo, headers, status codes, delays, chunked responses, WebSockets and JWT tokens
+* [HTTP and gRPC API](docs/api.md) for testing clients, proxies and service meshes: echo, headers, status codes, delays, chunked responses and WebSockets
 * [CLI](docs/podcli.md) with health checks for HTTP, TCP, TLS certificates, WebSocket and gRPC, and steady echo traffic over HTTP and gRPC
 * Chaining of instances over HTTP and gRPC, each one calls its backends and passes on the trace context, to simulate a microservices topology
 * Health checks (readiness and liveness)
@@ -25,6 +25,7 @@ for end-to-end testing and workshops.
 * Structured logging with zap
 * 12-factor app with viper
 * Fault injection (random errors and latency)
+* [JWT](docs/jwt.md) issuer and validator for testing meshes and gateways, with RSA, EC and HMAC keys, JWKS and key rotation
 * TLS and [SPIFFE mTLS](docs/spiffe.md) on the HTTPS and gRPC ports, with X.509 SVIDs from the SPIFFE Workload API
 * Redis and Valkey [cache](docs/cache.md) in standalone, Cluster and Sentinel mode, with TLS and mTLS
 * [Web UI](docs/web-ui.md) embedded in the binary, with no external requests

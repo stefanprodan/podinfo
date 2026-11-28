@@ -57,59 +57,13 @@ Errors are returned with their HTTP status code and a JSON body with the `code` 
 * `/token.v1.TokenService/TokenGenerate` issues a JWT token valid for one minute by default; the request can set the `subject`, `audience`, `ttl_seconds` and `claims`
 * `/token.v1.TokenService/TokenValidate` validates the JWT token in the `authorization` metadata and returns its claims, the `audience` and `claims` of the request require an audience and claims
 
-A token has the claims `iss` (`--jwt-issuer`, default `podinfo`), `sub` (default `anonymous`), `iat`, `exp`, `aud` when requested,
-and the extra claims of the request, which cannot use a registered name (`iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`).
-The `ttl` is a duration between one second and `--jwt-max-ttl` (default `1h`).
-Validation requires the issuer of `--jwt-issuer` and allows five seconds of clock skew. A missing, malformed, expired or
-wrongly signed token, or one from another issuer, gets `401` with `WWW-Authenticate: Bearer` (gRPC `Unauthenticated`).
-A valid token that lacks a required audience or claim gets `403` (gRPC `PermissionDenied`). Over HTTP a required claim
-is `claim=name:value` and the parameter can be repeated. A claim that is not a string is compared by its JSON form, and
-an array claim matches when one of its elements does.
-The match is on the text of the value, so `1.5` does not match a claim written as `1.50`. A malformed `claim` parameter
-is refused with `400` before the token is looked at.
-With `--jwt-audience`, every token must also have that audience, whatever the request asks for, or it gets `403`.
-
-The HTTP and gRPC tokens are signed with HS256 and a built-in demo key, unless `PODINFO_JWT_SECRET` (an HMAC key) or
-`--jwt-key-file` is set.
-A key file that starts with `-----BEGIN` is a PEM private key in PKCS#8, PKCS#1 or SEC1, such as the `tls.key` of a
-cert-manager Secret: an RSA key of 2048 bits or more signs with RS256 and an EC P-256 key with ES256.
-A file without a PEM block is the HMAC key as is, including a trailing newline, and must be 32 bytes or more.
-A token is valid only when signed with the algorithm of the key, so HS384 and HS512 are never accepted.
-Tokens signed with an RSA or EC key carry a `kid` header, the RFC 7638 SHA-256 thumbprint of the public key,
-which `/.well-known/jwks.json` publishes. A token with a `kid` is checked only against the key with that id, and a
-token without one against every accepted key of its algorithm. An HMAC token with a `kid` is rejected.
-The file is reloaded when it changes, so a mounted Kubernetes Secret can be rotated without a restart, from one kind
-of key to the other too. New tokens are signed with the new key at once, and the replaced key is accepted, and stays
-in the JWKS, for one more minute. A token with a longer `ttl` stops validating a minute after its key is replaced.
-Replicas pick up a rotated Secret at different moments and external validators cache the JWKS. Until all of them have
-the new key, a token signed with it can be rejected.
-An invalid key is rejected: an HMAC key shorter than 32 bytes, a smaller RSA key, another key type or curve, an
-encrypted or malformed PEM, or a file with anything but white space before or after the PEM key (an `EC PARAMETERS`
-block before an EC key is accepted). Podinfo does not start with one, and when the key file is rewritten with one,
-podinfo keeps the current key.
-
-With `--jwt-jwks-url`, the `http` or `https` URL of the JWKS of another issuer, such as the `/.well-known/jwks.json`
-of another podinfo, validation also accepts the tokens signed by a key of that set. A token is checked against
-podinfo's own keys first, then against the remote ones, with the same rules: the issuer must still be `--jwt-issuer`,
-so both sides need the same value. Without a key of its own (`--jwt-key-file` or `PODINFO_JWT_SECRET`), podinfo
-validates with the remote set only: it still issues tokens signed with the built-in key, and rejects them with `401`.
-A key file or a secret that holds the built-in key is no key of its own.
-With its own key it accepts both, so anyone who can call `/token` on that pod can mint a token it accepts, which is
-by design. Only the RSA keys of 2048 to 8192 bits (RS256) and the EC P-256 keys (ES256) of
-the set are used, when their `use` is absent or `sig`, their `key_ops` absent or with `verify`, their `alg` absent
-or matching and their `kid` 256 bytes at most; a member that is present but empty, `null` or of another type rules
-the key out. A token with a `kid`, even an empty one, is checked only against the remote keys that have that id, and
-a token without one against all of them. The remote keys are not added to `/.well-known/jwks.json`.
-The set is fetched at startup and retried every ten seconds until it loads, then fetched every `--jwt-jwks-refresh`
-(default `5m`, at least `10s`), and when a token names a `kid` that is not in it, ten seconds after the last fetch at
-the earliest. The request that names it waits up to three seconds for the fetch, unless the last fetch failed or 64
-requests are waiting already: it then gets its `401` at once and a later request finds the keys. A token without a
-`kid` starts no fetch, so a new key validates it only after the next refresh.
-The fetch is a plain `GET` with a ten second timeout. Redirects are not followed, and there is no option for a
-custom CA or for request headers, so an endpoint that needs them, such as the JWKS of a Kubernetes API server, cannot
-be used. A response over 1 MiB or with more than 100 keys is refused. Podinfo starts when the URL cannot be reached:
-it logs a warning and rejects the tokens of the remote issuer with `401` until a fetch succeeds. A failed fetch keeps
-the keys of the last good one. The logs show the URL without its user, password and query.
+The tokens are for testing. They have the claims `iss` (`--jwt-issuer`, default `podinfo`), `sub`, `iat`, `exp`,
+`aud` when requested and the extra claims of the request.
+They are signed with HS256 and a built-in key unless `PODINFO_JWT_SECRET` or `--jwt-key-file` is set.
+A missing or invalid token gets `401` (gRPC `Unauthenticated`).
+A valid one that lacks a required audience or claim gets `403` (gRPC `PermissionDenied`).
+The [JWT guide](jwt.md) covers the signing keys and their rotation, the validation rules, the tokens of another issuer
+(`--jwt-jwks-url`) and a setup with Istio.
 
 ## Limits
 
