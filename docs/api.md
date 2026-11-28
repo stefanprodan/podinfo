@@ -16,7 +16,7 @@
 * `GET /fault_injection/status` returns the current fault injection state (`enabled` or `disabled`)
 * `GET/POST/PUT /status/{code}` returns the status code
 * `GET /panic` crashes the process with exit code 255
-* `POST /echo` and `POST /api/echo` forward the call to the backend service and echo the posted content, without backends the content is logged at debug level
+* `POST /echo` and `POST /api/echo` echo the posted content with `202`, or with `--backend-url` call every backend and return the [call graph](#echo-call-graph) with `200`; without backends the content is logged at debug level
 * `GET/POST /env` returns the environment variables as a JSON array, with secret values masked
 * `GET/POST /headers` returns a JSON with the request HTTP headers, with credential values masked, plus `X-Spiffe-Id` for SPIFFE mTLS clients
 * `GET /delay/{seconds}` waits for the specified period
@@ -40,7 +40,7 @@ Errors are returned with their HTTP status code and a JSON body with the `code` 
 ## gRPC API
 
 * `/grpc.health.v1.Health/Check` health checking
-* `/echo.v1.EchoService/Echo` echos the received content and calls `Echo` on the `--grpc-backend-url` backends
+* `/echo.v1.EchoService/Echo` echos the received content and calls `Echo` on the `--grpc-backend-url` backends, returning the [call graph](#echo-call-graph)
 * `/version.v1.VersionService/Version` returns podinfo version and Git commit hash
 * `/cache.v1.CacheService/Set` saves the value under the key in Redis or Valkey
 * `/cache.v1.CacheService/Get` returns the value of the key from Redis or Valkey, or `NOT_FOUND` if the key does not exist
@@ -64,6 +64,62 @@ A missing or invalid token gets `401` (gRPC `Unauthenticated`).
 A valid one that lacks a required audience or claim gets `403` (gRPC `PermissionDenied`).
 The [JWT guide](jwt.md) covers the signing keys and their rotation, the validation rules, the tokens of another issuer
 (`--jwt-jwks-url`) and a setup with Istio.
+
+## Echo call graph
+
+Podinfo instances chained with `--backend-url` or `--grpc-backend-url` answer an echo request with the graph
+of the calls below the service that was called:
+
+```console
+$ curl -s -d hello http://frontend:9898/echo
+{
+  "hostname": "frontend-5d8c7f9b6-x2k4q",
+  "body": "hello",
+  "backends": [
+    {
+      "url": "http://orders:9898/echo",
+      "status": 200,
+      "duration": "0.002134s",
+      "hostname": "orders-6b7d9c5f4-8zvqp",
+      "backends": [
+        {
+          "url": "http://payments:9898/echo",
+          "duration": "0.001207s",
+          "error": "Post \"http://payments:9898/echo\": dial tcp 10.96.122.242:9898: connect: connection refused"
+        }
+      ]
+    },
+    {
+      "url": "http://catalog:9898/echo",
+      "status": 202,
+      "duration": "0.000712s",
+      "hostname": "catalog-78f898fd85-65f8r"
+    }
+  ]
+}
+```
+
+| Field      | Description                                                                                                  |
+|------------|--------------------------------------------------------------------------------------------------------------|
+| `hostname` | The pod that answered, from its `X-Hostname` header or `x-hostname` gRPC metadata                           |
+| `body`     | The echoed content, at the root only                                                                         |
+| `backends` | One entry per backend in the order of the flags, each with the backends it called                           |
+| `url`      | The backend URL, without credentials, query and fragment                                                     |
+| `status`   | HTTP only: the status code of the backend; a podinfo backend answers `202` without backends and `200` with |
+| `code`     | gRPC only: the status code name of a failed call, like `Unavailable`                                         |
+| `duration` | How long the call took, in seconds, absent when no request was sent                                          |
+| `error`    | Why the call failed, absent on success                                                                       |
+
+The response is `200` and gRPC `OK` when backends fail. List the failed calls with
+`jq '[.. | objects | select(has("error"))]'`, and compare durations with `rtrimstr("s") | tonumber`.
+The body of a backend is not returned, so the response grows with the number of backends in the graph, not with the body.
+Redirects are not followed: a `3xx` backend response is a failed call, like a `4xx` or `5xx`.
+
+The echo responses have an `X-Hostname` header, also on their errors, the error responses of `--random-error` and the `500`
+of fault injection. Calls to the backends carry the depth of the call in the `X-Echo-Depth` header and
+`x-echo-depth` gRPC metadata, from `1` for the backends of the first service. A service at depth `10` does not
+call its backends and reports them with the error `max echo depth of 10 exceeded`, so a cycle returns ten levels
+of answers and stops.
 
 ## Limits
 

@@ -103,13 +103,24 @@ func waitReady(ctx context.Context, conn *grpc.ClientConn) error {
 	}
 }
 
-// send returns the name of the gRPC status code. Only OK is a success, the
-// errors of the server's backend calls are not checked.
-func (s *grpcSender) send(ctx context.Context) (string, error) {
+// send returns the name of the gRPC status code and the failed backend calls
+// of the response. Only OK is a success.
+func (s *grpcSender) send(ctx context.Context) (string, []backendFailure, error) {
 	conn, release := s.acquire()
 	defer release()
 
 	ctx = metadata.NewOutgoingContext(ctx, s.md)
-	_, err := echov1.NewEchoServiceClient(conn).Echo(ctx, &echov1.EchoRequest{Body: s.body})
-	return status.Code(err).String(), err
+	res, err := echov1.NewEchoServiceClient(conn).Echo(ctx, &echov1.EchoRequest{Body: s.body})
+	return status.Code(err).String(), appendGRPCFailures(nil, res.GetBackends()), err
+}
+
+// appendGRPCFailures appends the entries with an error, depth first.
+func appendGRPCFailures(failures []backendFailure, backends []*echov1.Backend) []backendFailure {
+	for _, b := range backends {
+		if b.GetError() != "" {
+			failures = append(failures, backendFailure{url: b.GetUrl(), err: b.GetError()})
+		}
+		failures = appendGRPCFailures(failures, b.GetBackends())
+	}
+	return failures
 }

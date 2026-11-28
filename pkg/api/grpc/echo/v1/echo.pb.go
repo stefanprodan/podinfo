@@ -9,6 +9,7 @@ package echov1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -69,9 +70,11 @@ type EchoResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Body  string                 `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
 	// One per --grpc-backend-url, in order; empty when no backends are set.
-	BackendResponses []*BackendResponse `protobuf:"bytes,2,rep,name=backend_responses,json=backendResponses,proto3" json:"backend_responses,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	Backends []*Backend `protobuf:"bytes,2,rep,name=backends,proto3" json:"backends,omitempty"`
+	// Pod that answered.
+	Hostname      string `protobuf:"bytes,3,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EchoResponse) Reset() {
@@ -111,39 +114,55 @@ func (x *EchoResponse) GetBody() string {
 	return ""
 }
 
-func (x *EchoResponse) GetBackendResponses() []*BackendResponse {
+func (x *EchoResponse) GetBackends() []*Backend {
 	if x != nil {
-		return x.BackendResponses
+		return x.Backends
 	}
 	return nil
 }
 
-type BackendResponse struct {
+func (x *EchoResponse) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+type Backend struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Backend address as set with --grpc-backend-url.
 	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	// Body echoed by the backend; empty when the call failed.
-	Body string `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
-	// Why the call failed; empty on success.
-	Error         string `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	// Name of the gRPC status code of a failed call; empty on success and
+	// when no request was sent.
+	Code string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	// How long the call took, measured by the caller; unset when no
+	// request was sent.
+	Duration *durationpb.Duration `protobuf:"bytes,3,opt,name=duration,proto3" json:"duration,omitempty"`
+	// Pod that answered, from the x-hostname response header.
+	Hostname string `protobuf:"bytes,4,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	// Why the call failed, the status message when a request was sent;
+	// empty on success.
+	Error string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	// The backends called by this backend, in its order.
+	Backends      []*Backend `protobuf:"bytes,6,rep,name=backends,proto3" json:"backends,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *BackendResponse) Reset() {
-	*x = BackendResponse{}
+func (x *Backend) Reset() {
+	*x = Backend{}
 	mi := &file_echo_v1_echo_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *BackendResponse) String() string {
+func (x *Backend) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*BackendResponse) ProtoMessage() {}
+func (*Backend) ProtoMessage() {}
 
-func (x *BackendResponse) ProtoReflect() protoreflect.Message {
+func (x *Backend) ProtoReflect() protoreflect.Message {
 	mi := &file_echo_v1_echo_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -155,46 +174,71 @@ func (x *BackendResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use BackendResponse.ProtoReflect.Descriptor instead.
-func (*BackendResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use Backend.ProtoReflect.Descriptor instead.
+func (*Backend) Descriptor() ([]byte, []int) {
 	return file_echo_v1_echo_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *BackendResponse) GetUrl() string {
+func (x *Backend) GetUrl() string {
 	if x != nil {
 		return x.Url
 	}
 	return ""
 }
 
-func (x *BackendResponse) GetBody() string {
+func (x *Backend) GetCode() string {
 	if x != nil {
-		return x.Body
+		return x.Code
 	}
 	return ""
 }
 
-func (x *BackendResponse) GetError() string {
+func (x *Backend) GetDuration() *durationpb.Duration {
+	if x != nil {
+		return x.Duration
+	}
+	return nil
+}
+
+func (x *Backend) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *Backend) GetError() string {
 	if x != nil {
 		return x.Error
 	}
 	return ""
 }
 
+func (x *Backend) GetBackends() []*Backend {
+	if x != nil {
+		return x.Backends
+	}
+	return nil
+}
+
 var File_echo_v1_echo_proto protoreflect.FileDescriptor
 
 const file_echo_v1_echo_proto_rawDesc = "" +
 	"\n" +
-	"\x12echo/v1/echo.proto\x12\aecho.v1\"!\n" +
+	"\x12echo/v1/echo.proto\x12\aecho.v1\x1a\x1egoogle/protobuf/duration.proto\"!\n" +
 	"\vEchoRequest\x12\x12\n" +
-	"\x04body\x18\x01 \x01(\tR\x04body\"i\n" +
+	"\x04body\x18\x01 \x01(\tR\x04body\"l\n" +
 	"\fEchoResponse\x12\x12\n" +
-	"\x04body\x18\x01 \x01(\tR\x04body\x12E\n" +
-	"\x11backend_responses\x18\x02 \x03(\v2\x18.echo.v1.BackendResponseR\x10backendResponses\"M\n" +
-	"\x0fBackendResponse\x12\x10\n" +
+	"\x04body\x18\x01 \x01(\tR\x04body\x12,\n" +
+	"\bbackends\x18\x02 \x03(\v2\x10.echo.v1.BackendR\bbackends\x12\x1a\n" +
+	"\bhostname\x18\x03 \x01(\tR\bhostname\"\xc6\x01\n" +
+	"\aBackend\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x12\n" +
-	"\x04body\x18\x02 \x01(\tR\x04body\x12\x14\n" +
-	"\x05error\x18\x03 \x01(\tR\x05error2D\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x125\n" +
+	"\bduration\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\bduration\x12\x1a\n" +
+	"\bhostname\x18\x04 \x01(\tR\bhostname\x12\x14\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\x12,\n" +
+	"\bbackends\x18\x06 \x03(\v2\x10.echo.v1.BackendR\bbackends2D\n" +
 	"\vEchoService\x125\n" +
 	"\x04Echo\x12\x14.echo.v1.EchoRequest\x1a\x15.echo.v1.EchoResponse\"\x00B=Z;github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1;echov1b\x06proto3"
 
@@ -212,19 +256,22 @@ func file_echo_v1_echo_proto_rawDescGZIP() []byte {
 
 var file_echo_v1_echo_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_echo_v1_echo_proto_goTypes = []any{
-	(*EchoRequest)(nil),     // 0: echo.v1.EchoRequest
-	(*EchoResponse)(nil),    // 1: echo.v1.EchoResponse
-	(*BackendResponse)(nil), // 2: echo.v1.BackendResponse
+	(*EchoRequest)(nil),         // 0: echo.v1.EchoRequest
+	(*EchoResponse)(nil),        // 1: echo.v1.EchoResponse
+	(*Backend)(nil),             // 2: echo.v1.Backend
+	(*durationpb.Duration)(nil), // 3: google.protobuf.Duration
 }
 var file_echo_v1_echo_proto_depIdxs = []int32{
-	2, // 0: echo.v1.EchoResponse.backend_responses:type_name -> echo.v1.BackendResponse
-	0, // 1: echo.v1.EchoService.Echo:input_type -> echo.v1.EchoRequest
-	1, // 2: echo.v1.EchoService.Echo:output_type -> echo.v1.EchoResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	2, // 0: echo.v1.EchoResponse.backends:type_name -> echo.v1.Backend
+	3, // 1: echo.v1.Backend.duration:type_name -> google.protobuf.Duration
+	2, // 2: echo.v1.Backend.backends:type_name -> echo.v1.Backend
+	0, // 3: echo.v1.EchoService.Echo:input_type -> echo.v1.EchoRequest
+	1, // 4: echo.v1.EchoService.Echo:output_type -> echo.v1.EchoResponse
+	4, // [4:5] is the sub-list for method output_type
+	3, // [3:4] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_echo_v1_echo_proto_init() }

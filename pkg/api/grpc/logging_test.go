@@ -62,7 +62,7 @@ func TestGrpcLogCorrelation(t *testing.T) {
 	}{
 		{
 			name:   "handler",
-			server: func(l *zap.Logger) echov1.EchoServiceServer { return &echoServer{logger: l} },
+			server: func(l *zap.Logger) echov1.EchoServiceServer { return &echoServer{config: &Config{}, logger: l} },
 			msg:    "received message body from client",
 		},
 		{

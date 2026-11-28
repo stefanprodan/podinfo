@@ -255,6 +255,7 @@ func (s *Server) registerMiddlewares() {
 		s.router.Use(s.trackMiddleware)
 	}
 	s.router.Use(versionMiddleware)
+	s.router.Use(s.hostnameMiddleware)
 	s.router.Use(s.faultInjectionMiddleware)
 	if s.config.RandomDelay {
 		randomDelayer := NewRandomDelayMiddleware(s.config.RandomDelayMin, s.config.RandomDelayMax, s.config.RandomDelayUnit)

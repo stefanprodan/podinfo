@@ -183,14 +183,21 @@ func invalidHeaderKeyRune(r rune) bool {
 
 // echoSender sends the echo requests of one run.
 type echoSender interface {
-	// send makes one request and returns its result code. The error is
+	// send makes one request and returns its result code and the failed
+	// backend calls listed in the response, at any depth. The error is
 	// non-nil when the request failed.
-	send(ctx context.Context) (string, error)
+	send(ctx context.Context) (string, []backendFailure, error)
 	// reconnect replaces the next connection in turn for the requests sent
 	// after it, and gives up when ctx is done.
 	reconnect(ctx context.Context) error
 	// close releases the connections, after the requests in flight return.
 	close()
+}
+
+// backendFailure is a backend call that failed behind the echo target.
+type backendFailure struct {
+	url string
+	err string
 }
 
 // runEchoUntilSignal runs the echo loop until SIGINT, SIGTERM or the end of
@@ -253,8 +260,8 @@ func runEcho(ctx context.Context, opts *echoOptions, sender echoSender) {
 			callCtx, cancel := context.WithTimeout(reqCtx, opts.timeout)
 			defer cancel()
 			start := time.Now()
-			code, err := sender.send(callCtx)
-			stats.addResult(code, time.Since(start), err)
+			code, failures, err := sender.send(callCtx)
+			stats.addResult(code, time.Since(start), failures, err)
 		})
 	}
 

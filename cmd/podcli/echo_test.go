@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"runtime"
@@ -31,7 +32,7 @@ import (
 // returns the result of onReconnect.
 type fakeSender struct {
 	latency     time.Duration
-	result      func(n int) (string, error)
+	result      func(n int) (string, []backendFailure, error)
 	onSend      func()
 	onReconnect func(ctx context.Context) error
 
@@ -48,7 +49,7 @@ func newFakeSender(latency time.Duration) *fakeSender {
 	return &fakeSender{latency: latency, start: time.Now()}
 }
 
-func (s *fakeSender) send(ctx context.Context) (string, error) {
+func (s *fakeSender) send(ctx context.Context) (string, []backendFailure, error) {
 	s.mu.Lock()
 	n := len(s.calls)
 	s.calls = append(s.calls, time.Since(s.start))
@@ -60,12 +61,12 @@ func (s *fakeSender) send(ctx context.Context) (string, error) {
 	select {
 	case <-time.After(s.latency):
 	case <-ctx.Done():
-		return "canceled", ctx.Err()
+		return "canceled", nil, ctx.Err()
 	}
 	if s.result != nil {
 		return s.result(n)
 	}
-	return "200", nil
+	return "200", nil, nil
 }
 
 func (s *fakeSender) reconnect(ctx context.Context) error {
@@ -237,11 +238,11 @@ func TestRunEchoReport(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logs := observeLogs(t)
 		sender := newFakeSender(0)
-		sender.result = func(n int) (string, error) {
+		sender.result = func(n int) (string, []backendFailure, error) {
 			if n%2 == 1 {
-				return "Unavailable", errors.New("connection refused")
+				return "Unavailable", nil, errors.New("connection refused")
 			}
-			return "OK", nil
+			return "OK", nil, nil
 		}
 		opts := testEchoOptions()
 		opts.interval = 320 * time.Millisecond
@@ -279,6 +280,63 @@ func TestRunEchoReport(t *testing.T) {
 		}
 		if len(sender.reconnects) != 3 {
 			t.Errorf("got %d reconnects, want 3", len(sender.reconnects))
+		}
+	})
+}
+
+// TestRunEchoBackendFailures fails backend calls behind the first four
+// requests, which are in the first interval, and behind the failed fifth one,
+// which is not degraded.
+func TestRunEchoBackendFailures(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logs := observeLogs(t)
+		payments := backendFailure{url: "http://payments:9898/echo", err: "connection refused"}
+		orders := backendFailure{url: "http://orders:9898/echo", err: "timeout"}
+		sender := newFakeSender(0)
+		sender.result = func(n int) (string, []backendFailure, error) {
+			switch {
+			case n == 1:
+				return "200", []backendFailure{orders, payments}, nil
+			case n < 4:
+				return "200", []backendFailure{payments, orders}, nil
+			case n == 4:
+				return "500", []backendFailure{payments}, errors.New("status code 500")
+			}
+			return "200", nil, nil
+		}
+		opts := testEchoOptions()
+		opts.interval = 320 * time.Millisecond
+
+		runEchoFor(t, 1050*time.Millisecond, opts, sender)
+
+		intervals := logs.FilterMessage("interval stats").All()
+		if len(intervals) != 4 {
+			t.Fatalf("got %d interval stats entries, want 4", len(intervals))
+		}
+		first, second := intervals[0].ContextMap(), intervals[1].ContextMap()
+		want := map[string]int{payments.url: 4, orders.url: 4}
+		if failed, _ := first["backends_failed"].(map[string]int); first["degraded"] != int64(4) || !maps.Equal(failed, want) {
+			t.Errorf("got degraded %v and backends failed %v in the first interval, want 4 and %v", first["degraded"], first["backends_failed"], want)
+		}
+		if got := first["last_backend_error"]; got != "http://orders:9898/echo: timeout" {
+			t.Errorf("got last backend error %v in the first interval, want the orders timeout", got)
+		}
+		if second["degraded"] != int64(0) || second["last_error"] != "status code 500" {
+			t.Errorf("got degraded %v and last error %v in the second interval, want 0 and status code 500", second["degraded"], second["last_error"])
+		}
+		for _, key := range []string{"backends_failed", "last_backend_error"} {
+			if v, ok := second[key]; ok {
+				t.Errorf("got %s %v in the second interval without failed backend calls", key, v)
+			}
+		}
+
+		stats := totalStats(t, logs)
+		assertCounts(t, stats, 11, 10, 1, 0)
+		if failed, _ := stats["backends_failed"].(map[string]int); stats["degraded"] != int64(4) || !maps.Equal(failed, want) {
+			t.Errorf("got degraded %v and backends failed %v in the totals, want 4 and %v", stats["degraded"], stats["backends_failed"], want)
+		}
+		if _, ok := stats["last_backend_error"]; ok {
+			t.Error("got last backend error in the totals")
 		}
 	})
 }

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package echo.v1;
 
+import "google/protobuf/duration.proto";
+
 option go_package = "github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1;echov1";
 
 message EchoRequest {
@@ -11,16 +13,27 @@ message EchoRequest {
 message EchoResponse {
   string body = 1;
   // One per --grpc-backend-url, in order; empty when no backends are set.
-  repeated BackendResponse backend_responses = 2;
+  repeated Backend backends = 2;
+  // Pod that answered.
+  string hostname = 3;
 }
 
-message BackendResponse {
+message Backend {
   // Backend address as set with --grpc-backend-url.
   string url = 1;
-  // Body echoed by the backend; empty when the call failed.
-  string body = 2;
-  // Why the call failed; empty on success.
-  string error = 3;
+  // Name of the gRPC status code of a failed call; empty on success and
+  // when no request was sent.
+  string code = 2;
+  // How long the call took, measured by the caller; unset when no
+  // request was sent.
+  google.protobuf.Duration duration = 3;
+  // Pod that answered, from the x-hostname response header.
+  string hostname = 4;
+  // Why the call failed, the status message when a request was sent;
+  // empty on success.
+  string error = 5;
+  // The backends called by this backend, in its order.
+  repeated Backend backends = 6;
 }
 
 service EchoService {

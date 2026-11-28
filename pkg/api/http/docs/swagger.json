@@ -86,7 +86,7 @@
         },
         "/api/echo": {
             "post": {
-                "description": "echos the posted content, or when backend URLs are set posts it to each backend and returns their responses",
+                "description": "echos the posted content, or when backend URLs are set posts it to each backend and returns the calls made by every service below this one",
                 "consumes": [
                     "application/json",
                     "text/plain",
@@ -108,15 +108,24 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "type": "integer",
+                        "description": "depth of the call from the first echo service, at 10 or more the backends are not called",
+                        "name": "X-Echo-Depth",
+                        "in": "header"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "the response or the error of each backend",
+                        "description": "the posted content and the call to each backend",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "type": "string"
+                            "$ref": "#/definitions/http.EchoResponse"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
                             }
                         }
                     },
@@ -124,24 +133,48 @@
                         "description": "the posted content, without backends",
                         "schema": {
                             "type": "file"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
+                            }
                         }
                     },
                     "400": {
                         "description": "invalid request body",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
+                            }
                         }
                     },
                     "413": {
                         "description": "request body too large",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
+                            }
                         }
                     },
                     "499": {
                         "description": "client closed request",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
+                            }
                         }
                     }
                 }
@@ -603,7 +636,7 @@
         },
         "/echo": {
             "post": {
-                "description": "echos the posted content, or when backend URLs are set posts it to each backend and returns their responses",
+                "description": "echos the posted content, or when backend URLs are set posts it to each backend and returns the calls made by every service below this one",
                 "consumes": [
                     "application/json",
                     "text/plain",
@@ -625,15 +658,24 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "type": "integer",
+                        "description": "depth of the call from the first echo service, at 10 or more the backends are not called",
+                        "name": "X-Echo-Depth",
+                        "in": "header"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "the response or the error of each backend",
+                        "description": "the posted content and the call to each backend",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "type": "string"
+                            "$ref": "#/definitions/http.EchoResponse"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
                             }
                         }
                     },
@@ -641,24 +683,48 @@
                         "description": "the posted content, without backends",
                         "schema": {
                             "type": "file"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
+                            }
                         }
                     },
                     "400": {
                         "description": "invalid request body",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
+                            }
                         }
                     },
                     "413": {
                         "description": "request body too large",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
+                            }
                         }
                     },
                     "499": {
                         "description": "client closed request",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
+                        },
+                        "headers": {
+                            "X-Hostname": {
+                                "type": "string",
+                                "description": "pod that answered"
+                            }
                         }
                     }
                 }
@@ -1386,6 +1452,58 @@
         }
     },
     "definitions": {
+        "http.EchoBackend": {
+            "type": "object",
+            "properties": {
+                "backends": {
+                    "description": "Backends are the calls made by the backend, in its order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/http.EchoBackend"
+                    }
+                },
+                "duration": {
+                    "description": "Duration is how long the call took in seconds, like \"0.002134s\",\nabsent when no request was sent.",
+                    "type": "string"
+                },
+                "error": {
+                    "description": "Error is why the call failed, absent on success.",
+                    "type": "string"
+                },
+                "hostname": {
+                    "description": "Hostname is the X-Hostname of the backend response.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is the response status code, absent when there was no response.",
+                    "type": "integer"
+                },
+                "url": {
+                    "description": "URL is the backend address without userinfo, query and fragment.",
+                    "type": "string"
+                }
+            }
+        },
+        "http.EchoResponse": {
+            "type": "object",
+            "properties": {
+                "backends": {
+                    "description": "Backends has one entry per backend, in the order of --backend-url.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/http.EchoBackend"
+                    }
+                },
+                "body": {
+                    "description": "Body is the posted content.",
+                    "type": "string"
+                },
+                "hostname": {
+                    "description": "Hostname is the pod that answered.",
+                    "type": "string"
+                }
+            }
+        },
         "http.ErrorMessage": {
             "type": "object",
             "properties": {

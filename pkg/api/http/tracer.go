@@ -103,12 +103,19 @@ func spanMethod(method string) string {
 	return standardMethod(method, "HTTP")
 }
 
+// newBackendClient returns the client for the echo backend calls. It does
+// not follow redirects, so a 3xx is reported as the response of the backend.
 func newBackendClient(transport http.RoundTripper) *http.Client {
-	return &http.Client{Transport: otelhttp.NewTransport(backendURLTransport{transport},
-		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
-			return spanMethod(r.Method)
-		}),
-	)}
+	return &http.Client{
+		Transport: otelhttp.NewTransport(backendURLTransport{transport},
+			otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
+				return spanMethod(r.Method)
+			}),
+		),
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 // backendURLTransport replaces the url.full that otelhttp records on the
