@@ -111,6 +111,8 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `jwt.key`                                      | `jwt-key`                      | Secret key that holds the signing key, `tls.key` for a `kubernetes.io/tls` Secret                   |
 | `jwt.issuer`                                   | `""`                           | Issuer (`iss`) of the JWT tokens, `podinfo` when empty                                              |
 | `jwt.maxTTL`                                   | `""`                           | Longest lifetime a JWT token can be requested with, `1h` when empty                                 |
+| `jwt.jwksURL`                                  | `""`                           | URL of the JWKS of another issuer, its JWT tokens are accepted too, alone without `jwt.secretName`  |
+| `jwt.audience`                                 | `""`                           | Audience (`aud`) every validated JWT token must have                                                |
 | `tls.enabled`                                  | `false`                        | Serve HTTPS on a second port with the certificate from `tls.secretName`                             |
 | `tls.secretName`                               | `None`                         | `kubernetes.io/tls` Secret with the certificate key pair, reloaded on rotation                      |
 | `tls.certPath`                                 | `/data/cert`                   | Path where the certificate key pair is mounted                                                      |

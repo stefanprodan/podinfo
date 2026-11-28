@@ -687,8 +687,15 @@
     "jwt": {
       "type": "object",
       "properties": {
+        "audience": {
+          "type": "string"
+        },
         "issuer": {
           "type": "string"
+        },
+        "jwksURL": {
+          "type": "string",
+          "pattern": "^(https?://.+)?$"
         },
         "key": {
           "type": "string"

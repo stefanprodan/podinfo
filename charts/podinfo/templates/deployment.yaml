@@ -147,6 +147,12 @@ spec:
             {{- if .Values.jwt.maxTTL }}
             - --jwt-max-ttl={{ .Values.jwt.maxTTL }}
             {{- end }}
+            {{- if .Values.jwt.jwksURL }}
+            - {{ printf "--jwt-jwks-url=%s" .Values.jwt.jwksURL | quote }}
+            {{- end }}
+            {{- if .Values.jwt.audience }}
+            - {{ printf "--jwt-audience=%s" .Values.jwt.audience | quote }}
+            {{- end }}
             - --level={{ .Values.logLevel }}
             - --random-delay={{ .Values.faults.delay }}
             - --random-error={{ .Values.faults.error }}
