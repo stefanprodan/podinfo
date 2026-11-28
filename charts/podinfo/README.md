@@ -107,6 +107,8 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `service.annotations`                          | `{}`                           | Annotations of the Kubernetes Service                                                               |
 | `service.hostPort`                             | `None`                         | Bind the HTTP port to this host port                                                                |
 | `h2c.enabled`                                  | `false`                        | Serve HTTP/2 without TLS (h2c) on the HTTP port                                                     |
+| `jwt.secretName`                               | `""`                           | Secret holding the JWT signing key, a rotated key is reloaded without a restart                     |
+| `jwt.key`                                      | `jwt-key`                      | Secret key that holds the signing key                                                               |
 | `tls.enabled`                                  | `false`                        | Serve HTTPS on a second port with the certificate from `tls.secretName`                             |
 | `tls.secretName`                               | `None`                         | `kubernetes.io/tls` Secret with the certificate key pair, reloaded on rotation                      |
 | `tls.certPath`                                 | `/data/cert`                   | Path where the certificate key pair is mounted                                                      |

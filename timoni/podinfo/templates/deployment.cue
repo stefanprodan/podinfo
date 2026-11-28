@@ -190,6 +190,9 @@ import (
 							if _cacheCert {
 								"--cache-cert-path=/data/cache-cert"
 							},
+							if _config.jwt != _|_ {
+								"--jwt-key-file=/data/jwt/\(_config.jwt.key)"
+							},
 							for a in _config.extraArgs {a},
 						]
 						env: [
@@ -263,6 +266,13 @@ import (
 									readOnly:  true
 								}
 							},
+							if _config.jwt != _|_ {
+								{
+									name:      "jwt"
+									mountPath: "/data/jwt"
+									readOnly:  true
+								}
+							},
 							if _config.extraVolumeMounts != _|_ for m in _config.extraVolumeMounts {m},
 						]
 					},
@@ -295,6 +305,15 @@ import (
 						{
 							name: "cache-cert"
 							secret: secretName: _config.caching.cert.existingSecret.name
+						}
+					},
+					if _config.jwt != _|_ {
+						{
+							name: "jwt"
+							secret: {
+								secretName: _config.jwt.existingSecret.name
+								items:      [{key: _config.jwt.key, path: _config.jwt.key}]
+							}
 						}
 					},
 					if _config.extraVolumes != _|_ for v in _config.extraVolumes {v},

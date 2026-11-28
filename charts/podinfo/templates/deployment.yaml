@@ -138,6 +138,9 @@ spec:
             {{- if or .Values.cacheOptions.cert.secretName (include "podinfo.redisTLS" .) }}
             - --cache-cert-path=/data/cache-cert
             {{- end }}
+            {{- if .Values.jwt.secretName }}
+            - --jwt-key-file=/data/jwt/{{ .Values.jwt.key }}
+            {{- end }}
             - --level={{ .Values.logLevel }}
             - --random-delay={{ .Values.faults.delay }}
             - --random-error={{ .Values.faults.error }}
@@ -278,6 +281,11 @@ spec:
             mountPath: /data/cache-cert
             readOnly: true
           {{- end }}
+          {{- if .Values.jwt.secretName }}
+          - name: jwt
+            mountPath: /data/jwt
+            readOnly: true
+          {{- end }}
           resources:
 {{ toYaml .Values.resources | indent 12 }}
     {{- with .Values.podSecurityContext }}
@@ -337,6 +345,16 @@ spec:
       - name: cache-cert
         secret:
           secretName: {{ template "podinfo.fullname" . }}-redis-client
+      {{- end }}
+      {{- with .Values.jwt }}
+      {{- if .secretName }}
+      - name: jwt
+        secret:
+          secretName: {{ .secretName }}
+          items:
+            - key: {{ .key | quote }}
+              path: {{ .key | quote }}
+      {{- end }}
       {{- end }}
     {{- with .Values.topologySpreadConstraints }}
       topologySpreadConstraints:

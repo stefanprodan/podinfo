@@ -24,6 +24,11 @@ spec:
   selfSigned: {}
 EOF
 
+kubectl create secret generic podinfo-jwt \
+    --from-literal=jwt-key=e2e-signing-key \
+    --namespace=default \
+    --dry-run=client -o yaml | kubectl apply --server-side -f -
+
 helm upgrade --install --wait podinfo ./charts/podinfo \
     --set image.repository=test/podinfo \
     --set image.tag=latest \
@@ -35,6 +40,7 @@ helm upgrade --install --wait podinfo ./charts/podinfo \
     --set hooks.postInstall.job.enabled=true \
     --set redis.enabled=true \
     --set redis.tls.enabled=true \
+    --set jwt.secretName=podinfo-jwt \
     --namespace=default
 
 helm test podinfo --logs

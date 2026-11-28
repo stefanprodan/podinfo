@@ -52,6 +52,8 @@ values: {
 		cert: existingSecret: name:  "redis-client"
 	}
 
+	jwt: existingSecret: name: "podinfo-jwt"
+
 	otel: {
 		enabled:    true
 		endpoint:   "http://otel-collector.monitoring:4317"

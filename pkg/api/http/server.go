@@ -17,6 +17,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/redis/go-redis/v9"
 	"github.com/stefanprodan/podinfo/pkg/fscache"
+	"github.com/stefanprodan/podinfo/pkg/jwtkey"
 	"github.com/stefanprodan/podinfo/pkg/keypair"
 	"github.com/stefanprodan/podinfo/pkg/store"
 	"github.com/stefanprodan/podinfo/pkg/telemetry"
@@ -102,6 +103,7 @@ type Server struct {
 	artifact     *artifact
 	configs      *fscache.Watcher
 	keyPair      *keypair.KeyPair
+	jwtKey       *jwtkey.Key
 	ui           *uiPage
 	swagger      *swaggerDocs
 	metrics      *prometheusMiddleware
@@ -145,6 +147,7 @@ func NewServer(config *Config, logger *zap.Logger) (*Server, error) {
 		swagger: swagger,
 		store:   store.New(config.DataPath, telemetry.Tracer()),
 		backend: newBackendClient(http.DefaultTransport),
+		jwtKey:  jwtkey.NewStatic(config.JWTSecret),
 
 		metrics: defaultPrometheusMiddleware(),
 	}
@@ -409,6 +412,12 @@ type MapResponse map[string]string
 // SetKeyPair makes the HTTPS server serve the --cert-path key pair.
 func (s *Server) SetKeyPair(kp *keypair.KeyPair) {
 	s.keyPair = kp
+}
+
+// SetJWTKey makes the token endpoints sign and validate with key instead of
+// the configured secret.
+func (s *Server) SetJWTKey(key *jwtkey.Key) {
+	s.jwtKey = key
 }
 
 // Cache returns the --cache-server client, or nil when no cache server is set.

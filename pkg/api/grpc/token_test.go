@@ -7,18 +7,24 @@ import (
 	"context"
 	"log"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
-	tokenv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
+	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
+
+	tokenv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
+	"github.com/stefanprodan/podinfo/pkg/fscache"
+	"github.com/stefanprodan/podinfo/pkg/jwtkey"
 )
 
 func TestGrpcToken(t *testing.T) {
@@ -33,7 +39,7 @@ func TestGrpcToken(t *testing.T) {
 	})
 	config := &Config{}
 	config.JWTSecret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
-	tokenv1.RegisterTokenServiceServer(srv, &tokenServer{config: config})
+	tokenv1.RegisterTokenServiceServer(srv, &tokenServer{jwtKey: jwtkey.NewStatic(config.JWTSecret)})
 
 	go func() {
 		if err := srv.Serve(lis); err != nil {
@@ -72,7 +78,7 @@ func TestGrpcToken(t *testing.T) {
 
 func TestGrpcTokenValidate(t *testing.T) {
 	const secret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
-	srv := &tokenServer{config: &Config{JWTSecret: secret}}
+	srv := &tokenServer{jwtKey: jwtkey.NewStatic(secret)}
 
 	sign := func(method jwt.SigningMethod, key any, issuer string, expiresAt time.Time) string {
 		claims := &jwtCustomClaims{
@@ -146,5 +152,67 @@ func TestGrpcTokenValidate(t *testing.T) {
 				t.Errorf("TokenValidate returned expires at %q, want %q", res.GetExpiresAt(), want)
 			}
 		})
+	}
+}
+
+func TestGrpcTokenKeyRotation(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "jwt-secret")
+	if err := os.WriteFile(file, []byte("first"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	key, err := jwtkey.NewFromFile(file, zap.NewNop(), fscache.WithDebounce(20*time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = key.Close() })
+	srv := &tokenServer{logger: zap.NewNop(), jwtKey: key}
+
+	generate := func() string {
+		t.Helper()
+		res, err := srv.TokenGenerate(context.Background(), &tokenv1.TokenGenerateRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.GetToken()
+	}
+	validate := func(token string) codes.Code {
+		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
+		_, err := srv.TokenValidate(ctx, &tokenv1.TokenValidateRequest{})
+		return status.Code(err)
+	}
+	signedWith := func(token, secret string) bool {
+		_, err := jwtkey.NewStatic(secret).Parse(token, &jwtCustomClaims{})
+		return err == nil
+	}
+
+	before := generate()
+	if !signedWith(before, "first") {
+		t.Fatal("the token was not signed with the key file content")
+	}
+
+	if err := os.WriteFile(file, []byte("second"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for !signedWith(generate(), "second") {
+		if time.Now().After(deadline) {
+			t.Fatal("the rewritten key was not loaded")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if code := validate(before); code != codes.OK {
+		t.Errorf("token issued before the rotation: got %s, want %s", code, codes.OK)
+	}
+
+	unrelated, err := jwtkey.NewStatic("unrelated").Sign(&jwtCustomClaims{
+		"test",
+		jwt.RegisteredClaims{Issuer: "podinfo", ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := validate(unrelated); code != codes.Unauthenticated {
+		t.Errorf("token signed with an unrelated key: got %s, want %s", code, codes.Unauthenticated)
 	}
 }

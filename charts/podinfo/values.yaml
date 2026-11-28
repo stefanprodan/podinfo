@@ -100,6 +100,13 @@ otel:
   # the sampler argument, e.g. "0.1" for parentbased_traceidratio, requires sampler
   samplerArg: "" # @schema type:[string, number]
 
+# sign the JWT tokens with a key read from a secret, a rotated key is reloaded
+jwt:
+  # the name of the secret holding the signing key
+  secretName: ""
+  # the secret key that holds the signing key
+  key: jwt-key
+
 # enable tls on the podinfo service
 tls:
   enabled: false

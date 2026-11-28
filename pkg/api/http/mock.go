@@ -11,6 +11,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"go.uber.org/zap"
 
+	"github.com/stefanprodan/podinfo/pkg/jwtkey"
 	"github.com/stefanprodan/podinfo/pkg/store"
 	"github.com/stefanprodan/podinfo/pkg/telemetry"
 )
@@ -54,6 +55,7 @@ func NewMockServer() *Server {
 		swagger: swagger,
 		store:   store.New(config.DataPath, telemetry.Tracer()),
 		backend: newBackendClient(http.DefaultTransport),
+		jwtKey:  jwtkey.NewStatic(config.JWTSecret),
 
 		metrics: newPrometheusMiddleware(reg, reg),
 	}
