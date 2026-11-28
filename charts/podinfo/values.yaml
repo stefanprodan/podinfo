@@ -106,6 +106,10 @@ jwt:
   secretName: ""
   # the secret key that holds the signing key
   key: jwt-key
+  # the iss claim of the tokens, defaults to podinfo
+  issuer: ""
+  # the longest lifetime a token can be requested with, e.g. 24h, defaults to 1h
+  maxTTL: "" # @schema pattern:^(([0-9]+[hms])*[0-9]*[1-9][0-9]*[hms]([0-9]+[hms])*)?$
 
 # enable tls on the podinfo service
 tls:

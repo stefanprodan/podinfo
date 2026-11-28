@@ -14,6 +14,7 @@ import (
 
 	_cacheCA:   _config.caching.enabled && _config.caching.ca != _|_
 	_cacheCert: _config.caching.enabled && _config.caching.cert != _|_
+	_jwtKey:    _config.jwt.existingSecret != _|_
 
 	// The OpenTelemetry variables, except the ones set in env; the
 	// Kubernetes resource attributes are set from the downward API.
@@ -190,8 +191,14 @@ import (
 							if _cacheCert {
 								"--cache-cert-path=/data/cache-cert"
 							},
-							if _config.jwt != _|_ {
+							if _jwtKey {
 								"--jwt-key-file=/data/jwt/\(_config.jwt.key)"
+							},
+							if _config.jwt.issuer != _|_ {
+								"--jwt-issuer=\(_config.jwt.issuer)"
+							},
+							if _config.jwt.maxTTL != _|_ {
+								"--jwt-max-ttl=\(_config.jwt.maxTTL)"
 							},
 							for a in _config.extraArgs {a},
 						]
@@ -266,7 +273,7 @@ import (
 									readOnly:  true
 								}
 							},
-							if _config.jwt != _|_ {
+							if _jwtKey {
 								{
 									name:      "jwt"
 									mountPath: "/data/jwt"
@@ -307,7 +314,7 @@ import (
 							secret: secretName: _config.caching.cert.existingSecret.name
 						}
 					},
-					if _config.jwt != _|_ {
+					if _jwtKey {
 						{
 							name: "jwt"
 							secret: {

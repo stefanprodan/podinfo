@@ -141,6 +141,12 @@ spec:
             {{- if .Values.jwt.secretName }}
             - --jwt-key-file=/data/jwt/{{ .Values.jwt.key }}
             {{- end }}
+            {{- if .Values.jwt.issuer }}
+            - {{ printf "--jwt-issuer=%s" .Values.jwt.issuer | quote }}
+            {{- end }}
+            {{- if .Values.jwt.maxTTL }}
+            - --jwt-max-ttl={{ .Values.jwt.maxTTL }}
+            {{- end }}
             - --level={{ .Values.logLevel }}
             - --random-delay={{ .Values.faults.delay }}
             - --random-error={{ .Values.faults.error }}
