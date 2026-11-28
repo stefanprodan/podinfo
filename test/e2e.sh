@@ -25,7 +25,7 @@ spec:
 EOF
 
 kubectl create secret generic podinfo-jwt \
-    --from-literal=jwt-key=e2e-signing-key \
+    --from-literal=jwt-key=e2e-signing-key-of-at-least-32-bytes \
     --namespace=default \
     --dry-run=client -o yaml | kubectl apply --server-side -f -
 

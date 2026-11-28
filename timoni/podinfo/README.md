@@ -331,7 +331,7 @@ With TLS, the cluster nodes and Sentinels must announce hostnames, see the
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `jwt.existingSecret.name` | `string` | unset | Existing Secret holding the JWT signing key, a rotated key is reloaded without a restart |
+| `jwt.existingSecret.name` | `string` | unset | Existing Secret holding the JWT signing key of 32 bytes or more, reloaded when rotated |
 | `jwt.key` | `string` | `jwt-key` | Secret key that holds the signing key |
 
 ### UI values
