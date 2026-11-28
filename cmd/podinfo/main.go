@@ -197,6 +197,7 @@ func main() {
 		grpcSrv.SetKeyPair(keyPair)
 		grpcSrv.SetTokenService(tokens)
 		grpcSrv.SetCache(srv.Cache())
+		grpcSrv.SetTracker(srv.Tracker())
 		grpcServer, grpcHealth = grpcSrv.ListenAndServe()
 	}
 

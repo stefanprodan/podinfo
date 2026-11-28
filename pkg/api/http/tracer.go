@@ -16,17 +16,33 @@ import (
 )
 
 func (s *Server) instrument(next http.Handler) http.Handler {
-	untraced := map[string]bool{
-		s.prefixedPath("/healthz"): true,
-		s.prefixedPath("/readyz"):  true,
-		s.prefixedPath("/metrics"): true,
-	}
 	return otelhttp.NewHandler(next, "podinfo",
 		otelhttp.WithServerName(s.config.Hostname),
-		otelhttp.WithFilter(func(r *http.Request) bool {
-			return !untraced[r.URL.Path]
-		}),
+		otelhttp.WithFilter(s.traced),
 	)
+}
+
+// traced reports whether the request gets a server span and is counted in
+// the cache, which leaves out the probes and the metrics scrapes.
+func (s *Server) traced(r *http.Request) bool {
+	switch r.URL.Path {
+	case s.prefixedPath("/healthz"), s.prefixedPath("/readyz"), s.prefixedPath("/metrics"):
+		return false
+	}
+	return true
+}
+
+// trackMiddleware counts the traced requests in the cache under the name of
+// their server span, without waiting for the cache.
+func (s *Server) trackMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.traced(r) {
+			if tpl, err := mux.CurrentRoute(r).GetPathTemplate(); err == nil {
+				s.tracker.Track(r.Context(), spanMethod(r.Method)+" "+routeTemplate(tpl))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func routeMiddleware(next http.Handler) http.Handler {

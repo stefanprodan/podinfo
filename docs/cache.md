@@ -18,6 +18,37 @@ podinfo --cache-server=redis://redis:6379
 
 Without `--cache-server` the endpoints return HTTP 503 and the gRPC service returns `UNAVAILABLE`. An invalid cache configuration is a startup error.
 
+## Pods and requests
+
+With a cache server, every podinfo instance keeps two hashes in it, named after its hostname, the pod name in Kubernetes:
+
+| Key                    | Fields                                                                         |
+|------------------------|--------------------------------------------------------------------------------|
+| `pod:<hostname>`       | `version` and `revision`, written at startup and every 30 seconds              |
+| `requests:<hostname>`  | the number of requests served, one field per route, created by the first request |
+
+A request is counted under the name of its span: the method and the route for HTTP, like `POST /echo`
+and `GET /cache/{key}`, and the full method for gRPC, like `echo.v1.EchoService/Echo`.
+The requests that are not traced are not counted: `/healthz`, `/readyz`, `/metrics`, the gRPC health checks and reflection.
+
+```console
+$ redis-cli --scan --pattern 'pod:*'
+pod:frontend-5d8c7f9b6-x2k4q
+$ redis-cli hgetall requests:frontend-5d8c7f9b6-x2k4q
+1) "POST /echo"
+2) "1842"
+3) "echo.v1.EchoService/Echo"
+4) "1840"
+```
+
+The counts are sent in the background, one transaction with `HINCRBY` and `EXPIRE` per request, so the load on the cache
+follows the API traffic while a slow or unreachable cache never delays a request. A count that fails is not sent again,
+and when the cache cannot keep up, requests are left out of the count.
+
+Both keys expire one minute after their last write, so they outlive the instance by a minute at most.
+The counts belong to the hostname: an instance that restarts under the same hostname within that minute continues them,
+and a cache outage longer than a minute starts them again.
+
 ## Cluster and Sentinel with TLS
 
 The client dials the addresses that the cluster nodes and Sentinels announce, not the hostnames in the URL.

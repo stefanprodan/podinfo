@@ -21,7 +21,8 @@ stefanprodan/podinfo
 | `OTEL_SDK_DISABLED`           | Set to `true` to turn telemetry off                                                 |
 
 HTTP and gRPC requests, the calls to backends and the cache commands are traced, and the trace context
-is propagated from frontend to backend. Logs follow `--level` and carry the `trace_id` and `span_id`;
+is propagated from frontend to backend. With a cache server, a request counted in the cache has a cache client span
+for its [request count](cache.md#pods-and-requests), which can end after the server span. Logs follow `--level` and carry the `trace_id` and `span_id`;
 request logs are written at debug level. The Prometheus `/metrics` endpoint is always on, and its
 histograms carry exemplars when scraped as OpenMetrics.
 

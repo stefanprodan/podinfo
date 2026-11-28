@@ -5,6 +5,7 @@ package grpc
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/stats"
 	"google.golang.org/grpc/status"
 
 	"github.com/stefanprodan/podinfo/pkg/api/limits"
@@ -108,14 +110,43 @@ func checkBodySize(size int) error {
 	return nil
 }
 
+// traced reports whether the method gets a server span and is counted in the
+// cache, which leaves out the health checks and reflection.
+func traced(fullMethod string) bool {
+	return tracedFilter(&stats.RPCTagInfo{FullMethodName: fullMethod})
+}
+
+var tracedFilter = filters.None(filters.HealthCheck(), filters.ServicePrefix("grpc.reflection."))
+
+// track counts a traced call in the cache under the name of its server
+// span, without waiting for the cache.
+func (s *Server) track(ctx context.Context, fullMethod string) {
+	if traced(fullMethod) {
+		s.tracker.Track(ctx, strings.TrimPrefix(fullMethod, "/"))
+	}
+}
+
+func (s *Server) unaryTrackInterceptor(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	s.track(ctx, info.FullMethod)
+	return handler(ctx, req)
+}
+
+func (s *Server) streamTrackInterceptor(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	s.track(ss.Context(), info.FullMethod)
+	return handler(srv, ss)
+}
+
 func (s *Server) serverOptions(m *metrics) []grpc.ServerOption {
+	unary := []grpc.UnaryServerInterceptor{m.unaryInterceptor, s.unaryRecoveryInterceptor}
+	stream := []grpc.StreamServerInterceptor{m.streamInterceptor, s.streamRecoveryInterceptor}
+	if s.tracker != nil {
+		unary = append(unary, s.unaryTrackInterceptor)
+		stream = append(stream, s.streamTrackInterceptor)
+	}
 	return []grpc.ServerOption{
 		grpc.MaxRecvMsgSize(maxRecvMsgSize),
-		grpc.StatsHandler(otelgrpc.NewServerHandler(otelgrpc.WithFilter(filters.None(
-			filters.HealthCheck(),
-			filters.ServicePrefix("grpc.reflection."),
-		)))),
-		grpc.ChainUnaryInterceptor(m.unaryInterceptor, s.unaryRecoveryInterceptor),
-		grpc.ChainStreamInterceptor(m.streamInterceptor, s.streamRecoveryInterceptor),
+		grpc.StatsHandler(otelgrpc.NewServerHandler(otelgrpc.WithFilter(tracedFilter))),
+		grpc.ChainUnaryInterceptor(unary...),
+		grpc.ChainStreamInterceptor(stream...),
 	}
 }

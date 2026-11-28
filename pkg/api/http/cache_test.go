@@ -220,26 +220,29 @@ func TestCacheMTLS(t *testing.T) {
 	}
 }
 
-func TestCacheVersion(t *testing.T) {
+func TestCacheHeartbeat(t *testing.T) {
 	m := miniredis.RunT(t)
 	srv := newCacheMockServer(t, &Config{CacheServer: "redis://" + m.Addr(), Hostname: "podinfo-0"})
 
-	srv.startCacheVersion(time.Hour)
-	close(srv.cacheStop)
-	<-srv.cacheStopped
+	srv.tracker.StartHeartbeat(time.Hour)
+	waitFor(t, "the heartbeat", func() bool { return m.Exists("pod:podinfo-0") })
 
-	if got, _ := m.Get("podinfo-0"); got != version.VERSION {
+	if got := m.HGet("pod:podinfo-0", "version"); got != version.VERSION {
 		t.Errorf("cache has version %q, want %q", got, version.VERSION)
 	}
-	if ttl := m.TTL("podinfo-0"); ttl != time.Minute {
-		t.Errorf("version TTL is %v, want %v", ttl, time.Minute)
+	if ttl := m.TTL("pod:podinfo-0"); ttl != time.Minute {
+		t.Errorf("pod TTL is %v, want %v", ttl, time.Minute)
 	}
 }
 
 func TestCloseReleasesCache(t *testing.T) {
 	m := miniredis.RunT(t)
+	id := goroutineID()
 	srv := newCacheMockServer(t, &Config{CacheServer: "tcp://" + m.Addr()})
-	srv.startCacheVersion(time.Hour)
+	srv.tracker.StartHeartbeat(time.Hour)
+	if n := startedBy(id, "tracker.(*Tracker)"); n == 0 {
+		t.Fatal("no tracker goroutine is running before Close")
+	}
 
 	srv.Stop()
 
@@ -253,10 +256,8 @@ func TestCloseReleasesCache(t *testing.T) {
 	if err := srv.cache.Ping(t.Context()).Err(); !errors.Is(err, redis.ErrClosed) {
 		t.Errorf("cache client returned %v after Close, want %v", err, redis.ErrClosed)
 	}
-	select {
-	case <-srv.cacheStopped:
-	default:
-		t.Error("cache version goroutine is running after Close")
+	if n := startedBy(id, "tracker.(*Tracker)"); n != 0 {
+		t.Errorf("%d tracker goroutines are running after Close", n)
 	}
 }
 
@@ -601,6 +602,7 @@ func newCacheMockServer(t *testing.T, config *Config) *Server {
 	srv.config.Hostname = config.Hostname
 	srv.openCache(opts)
 	t.Cleanup(func() {
+		_ = srv.tracker.Close()
 		_ = srv.cache.Close()
 		select {
 		case <-srv.cacheClosed:
@@ -754,5 +756,108 @@ func TestCacheHandshake(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestTrackMiddleware(t *testing.T) {
+	spans := setupTracing(t)
+	m := miniredis.RunT(t)
+	opts, _, err := newCacheOptions(&Config{CacheServer: "redis://" + m.Addr()}, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := NewMockServer()
+	srv.config.Hostname = "podinfo-0"
+	srv.openCache(opts)
+	srv.setupHandler()
+	// A request answered by an injected fault is counted too.
+	faultInjection.Store(1)
+	t.Cleanup(func() { faultInjection.Store(0) })
+
+	requests := []struct{ method, path string }{
+		{"POST", "/echo"},
+		{"POST", "/echo"},
+		{"GET", "/cache/key1"},
+		{"GET", "/status/404"},
+		{"BREW", "/echo"},
+		{"GET", "/healthz"},
+		{"GET", "/readyz"},
+		{"GET", "/metrics"},
+		{"GET", "/not-found"},
+	}
+	for _, r := range requests {
+		srv.handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(r.method, r.path, strings.NewReader("test")))
+	}
+	rr := httptest.NewRecorder()
+	srv.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/echo", strings.NewReader("test")))
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("POST /echo returned %d with fault injection on, want %d", rr.Code, http.StatusInternalServerError)
+	}
+	if err := srv.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := m.HKeys("requests:podinfo-0")
+	counts := map[string]string{}
+	for _, field := range got {
+		counts[field] = m.HGet("requests:podinfo-0", field)
+	}
+	want := map[string]string{"POST /echo": "3", "GET /cache/{key}": "1", "GET /status/{code}": "1", "HTTP /echo": "1"}
+	if !reflect.DeepEqual(counts, want) {
+		t.Errorf("request counts %v, want %v", counts, want)
+	}
+
+	ended := spans.GetSpans()
+	servers := map[trace.SpanID]string{}
+	for _, s := range spansOfKind(ended, trace.SpanKindServer) {
+		servers[s.SpanContext.SpanID()] = s.Name
+	}
+	parents := map[string]int{}
+	for _, s := range ended {
+		if strings.Contains(s.Name, "hincrby") {
+			parents[servers[s.Parent.SpanID()]]++
+		}
+	}
+	wantParents := map[string]int{"POST /echo": 3, "GET /cache/{key}": 1, "GET /status/{code}": 1, "HTTP /echo": 1}
+	if !reflect.DeepEqual(parents, wantParents) {
+		t.Errorf("tracking spans per server span %v, want %v", parents, wantParents)
+	}
+}
+
+func TestTrackMiddleware_NoCache(t *testing.T) {
+	srv := newInstrumentedServer("/")
+	if srv.Tracker() != nil {
+		t.Fatal("got a tracker without a cache server")
+	}
+	rr := httptest.NewRecorder()
+	srv.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/echo", strings.NewReader("test")))
+	if rr.Code != http.StatusAccepted {
+		t.Errorf("POST /echo returned %d, want %d", rr.Code, http.StatusAccepted)
+	}
+}
+
+func TestTrackMiddleware_CacheDown(t *testing.T) {
+	m := miniredis.RunT(t)
+	opts, _, err := newCacheOptions(&Config{CacheServer: "redis://" + m.Addr()}, zap.NewNop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	core, observed := observer.New(zapcore.WarnLevel)
+	srv := NewMockServer()
+	srv.logger = zap.New(core)
+	redis.SetLogger(cacheLogger{srv.logger})
+	t.Cleanup(func() { redis.SetLogger(cacheLogger{zap.NewNop()}) })
+	srv.openCache(opts)
+	srv.setupHandler()
+	m.Close()
+
+	rr := httptest.NewRecorder()
+	srv.handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/echo", strings.NewReader("test")))
+	if rr.Code != http.StatusAccepted || rr.Body.String() != "test" {
+		t.Errorf("POST /echo returned %d %q with the cache down", rr.Code, rr.Body.String())
+	}
+	_ = srv.Close()
+	if n := observed.Len(); n != 0 {
+		t.Errorf("got %d warnings for the untracked request: %v", n, observed.All())
 	}
 }

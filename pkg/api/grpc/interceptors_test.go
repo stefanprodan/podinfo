@@ -9,9 +9,11 @@ import (
 	"io"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
+	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -29,6 +31,7 @@ import (
 
 	echov1 "github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1"
 	statusv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/status/v1"
+	"github.com/stefanprodan/podinfo/pkg/tracker"
 )
 
 type panicEchoServer struct {
@@ -306,5 +309,40 @@ func TestGrpcExemplars(t *testing.T) {
 				t.Errorf("rpc.server.call.duration recorded for %v, want only status.v1.StatusService/Status", methods)
 			}
 		})
+	}
+}
+
+func TestGrpcTrackInterceptors(t *testing.T) {
+	m := miniredis.RunT(t)
+	client := redis.NewUniversalClient(tracker.Options(&redis.UniversalOptions{Addrs: []string{m.Addr()}}))
+	tr := tracker.New(client, "podinfo-0", zap.NewNop())
+	t.Cleanup(func() { _ = tr.Close() })
+	s := &Server{logger: zap.NewNop(), config: &Config{}, tracker: tr}
+	srv, _ := s.newServer()
+	conn := newBufconnClient(t, srv)
+	ctx := context.Background()
+
+	for range 2 {
+		if _, err := echov1.NewEchoServiceClient(conn).Echo(ctx, &echov1.EchoRequest{Body: "test"}); err != nil {
+			t.Fatalf("Echo returned %v", err)
+		}
+	}
+	if _, err := grpc_health_v1.NewHealthClient(conn).Check(ctx, &grpc_health_v1.HealthCheckRequest{}); err != nil {
+		t.Fatalf("Check returned %v", err)
+	}
+	stream, err := grpc_reflection_v1.NewServerReflectionClient(conn).ServerReflectionInfo(ctx)
+	if err != nil {
+		t.Fatalf("ServerReflectionInfo returned %v", err)
+	}
+	_ = stream.CloseSend()
+	_, _ = stream.Recv()
+	if err := tr.Close(); err != nil {
+		t.Fatalf("Close returned %v", err)
+	}
+
+	fields, _ := m.HKeys("requests:podinfo-0")
+	if len(fields) != 1 || m.HGet("requests:podinfo-0", "echo.v1.EchoService/Echo") != "2" {
+		t.Errorf("request counts have fields %v with Echo at %q, want only Echo at 2",
+			fields, m.HGet("requests:podinfo-0", "echo.v1.EchoService/Echo"))
 	}
 }

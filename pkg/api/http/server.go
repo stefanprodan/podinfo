@@ -21,6 +21,7 @@ import (
 	"github.com/stefanprodan/podinfo/pkg/store"
 	"github.com/stefanprodan/podinfo/pkg/telemetry"
 	"github.com/stefanprodan/podinfo/pkg/token"
+	"github.com/stefanprodan/podinfo/pkg/tracker"
 	"go.uber.org/zap"
 )
 
@@ -91,9 +92,8 @@ type Server struct {
 	logger       *zap.Logger
 	config       *Config
 	cache        redis.UniversalClient
+	tracker      *tracker.Tracker
 	cacheClosed  chan struct{}
-	cacheStop    chan struct{}
-	cacheStopped chan struct{}
 	cacheKeyPair *keypair.KeyPair
 	handler      http.Handler
 	store        *store.Store
@@ -251,6 +251,9 @@ func (s *Server) registerMiddlewares() {
 	s.router.Use(s.metrics.Handler)
 	httpLogger := NewLoggingMiddleware(s.logger)
 	s.router.Use(httpLogger.Handler)
+	if s.tracker != nil {
+		s.router.Use(s.trackMiddleware)
+	}
 	s.router.Use(versionMiddleware)
 	s.router.Use(s.faultInjectionMiddleware)
 	if s.config.RandomDelay {
@@ -286,7 +289,9 @@ func (s *Server) ListenAndServe() (*http.Server, *http.Server, *int32, *int32) {
 		}
 	}
 
-	s.startCacheVersion(30 * time.Second)
+	if s.tracker != nil {
+		s.tracker.StartHeartbeat(30 * time.Second)
+	}
 
 	srv := s.startServer()
 
@@ -426,17 +431,19 @@ func (s *Server) Cache() redis.UniversalClient {
 	return s.cache
 }
 
-// Close releases the cache client and its key pair watcher, the config watcher
-// and the SPIFFE source. Call it after the HTTP and gRPC servers have stopped.
-func (s *Server) Close() error {
-	if s.cacheStop != nil {
-		close(s.cacheStop)
-		<-s.cacheStopped
-	}
+// Tracker returns the tracker of the requests served by this pod, or nil when
+// no cache server is set. It stays open until Close.
+func (s *Server) Tracker() *tracker.Tracker {
+	return s.tracker
+}
 
+// Close stops the tracker, which sends the queued request counts, then
+// releases the cache client and its key pair watcher, the config watcher and the SPIFFE source. Call it
+// after the HTTP and gRPC servers have stopped.
+func (s *Server) Close() error {
 	var cacheErr error
 	if s.cache != nil {
-		cacheErr = s.cache.Close()
+		cacheErr = errors.Join(s.tracker.Close(), s.cache.Close())
 		close(s.cacheClosed)
 	}
 
