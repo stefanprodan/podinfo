@@ -15,7 +15,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/redis/go-redis/extra/redisotel/v9"
@@ -26,7 +25,7 @@ import (
 	"github.com/stefanprodan/podinfo/pkg/api/limits"
 	"github.com/stefanprodan/podinfo/pkg/keypair"
 	"github.com/stefanprodan/podinfo/pkg/telemetry"
-	"github.com/stefanprodan/podinfo/pkg/version"
+	"github.com/stefanprodan/podinfo/pkg/tracker"
 )
 
 // Cache godoc
@@ -277,11 +276,16 @@ func validCacheAddr(addr string) bool {
 	return err == nil && n > 0
 }
 
+// openCache connects the cache client and the tracker, which has a client of
+// its own so that its commands are never retried.
 func (s *Server) openCache(opts *redis.UniversalOptions) {
 	s.cache = redis.NewUniversalClient(opts)
 	s.cacheClosed = make(chan struct{})
+	trackerClient := redis.NewUniversalClient(tracker.Options(opts))
+	s.tracker = tracker.New(trackerClient, s.config.Hostname, s.logger)
 	if err := errors.Join(
 		redisotel.InstrumentTracing(s.cache, redisotel.WithDBStatement(false), redisotel.WithCallerEnabled(false)),
+		redisotel.InstrumentTracing(trackerClient, redisotel.WithDBStatement(false), redisotel.WithCallerEnabled(false)),
 		redisotel.InstrumentMetrics(s.cache, redisotel.WithCloseChan(s.cacheClosed)),
 	); err != nil {
 		s.logger.Warn("OpenTelemetry instrumentation of the cache client failed", zap.Error(err))
@@ -292,35 +296,13 @@ type cacheLogger struct {
 	logger *zap.Logger
 }
 
+// Printf logs a go-redis message as a warning, or at debug level when it is
+// a failed dial of the tracker, which reports a cache outage through its
+// heartbeat.
 func (l cacheLogger) Printf(ctx context.Context, format string, v ...any) {
-	l.logger.Warn(fmt.Sprintf(format, v...), telemetry.Context(ctx))
-}
-
-func (s *Server) startCacheVersion(interval time.Duration) {
-	if s.cache == nil {
+	if tracker.Quiet(v...) {
+		l.logger.Debug(fmt.Sprintf(format, v...), telemetry.Context(ctx))
 		return
 	}
-
-	setVersion := func() {
-		if err := s.cache.Set(context.Background(), s.config.Hostname, version.VERSION, time.Minute).Err(); err != nil {
-			s.logger.Warn("cache server is offline", zap.Error(err))
-		}
-	}
-
-	s.cacheStop = make(chan struct{})
-	s.cacheStopped = make(chan struct{})
-	go func() {
-		defer close(s.cacheStopped)
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		setVersion()
-		for {
-			select {
-			case <-ticker.C:
-				setVersion()
-			case <-s.cacheStop:
-				return
-			}
-		}
-	}()
+	l.logger.Warn(fmt.Sprintf(format, v...), telemetry.Context(ctx))
 }

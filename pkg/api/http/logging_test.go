@@ -109,7 +109,6 @@ func TestLogCorrelation(t *testing.T) {
 					t.Fatal(err)
 				}
 				srv.openCache(opts)
-				t.Cleanup(func() { _ = srv.Close() })
 				m.SetError("LOADING")
 			}
 			srv.setupHandler()
@@ -117,6 +116,10 @@ func TestLogCorrelation(t *testing.T) {
 			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
 			req.Header.Set("Traceparent", testTraceparent)
 			srv.handler.ServeHTTP(httptest.NewRecorder(), req)
+			if tt.cache {
+				// The tracker logs to buf until it is closed.
+				_ = srv.Close()
+			}
 
 			want := trace.SpanContextFromContext(propagation.TraceContext{}.Extract(context.Background(), propagation.HeaderCarrier(req.Header)))
 			if tt.tracing {

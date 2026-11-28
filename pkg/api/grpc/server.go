@@ -42,6 +42,7 @@ import (
 	"github.com/stefanprodan/podinfo/pkg/store"
 	"github.com/stefanprodan/podinfo/pkg/telemetry"
 	"github.com/stefanprodan/podinfo/pkg/token"
+	"github.com/stefanprodan/podinfo/pkg/tracker"
 )
 
 // Server runs the podinfo gRPC API: the services of this package, health
@@ -53,6 +54,7 @@ type Server struct {
 	keyPair      *keypair.KeyPair
 	tokens       *token.Service
 	cache        redis.UniversalClient
+	tracker      *tracker.Tracker
 	backends     []echoBackend
 	backendConns []*grpc.ClientConn
 }
@@ -78,7 +80,7 @@ type Config struct {
 }
 
 // NewServer returns a Server that does not listen yet. The SPIFFE source, key
-// pair, token service and cache client are optional and must be set before ListenAndServe.
+// pair, token service, cache client and tracker are optional and must be set before ListenAndServe.
 func NewServer(config *Config, logger *zap.Logger) *Server {
 	return &Server{
 		logger: logger,
@@ -108,6 +110,12 @@ func (s *Server) SetTokenService(tokens *token.Service) {
 // cache not configured when it is nil. The caller closes it after the server stops.
 func (s *Server) SetCache(client redis.UniversalClient) {
 	s.cache = client
+}
+
+// SetTracker counts the traced calls with the given tracker, or none when it
+// is nil. The caller closes it after the server stops.
+func (s *Server) SetTracker(t *tracker.Tracker) {
+	s.tracker = t
 }
 
 // ListenAndServe starts the gRPC server and returns it with its health server.
