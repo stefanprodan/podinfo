@@ -18,9 +18,9 @@ import (
 	"github.com/stefanprodan/podinfo/pkg/fscache"
 )
 
-// Lifetime is how long an issued token is valid, and how long a replaced
-// key keeps validating.
-const Lifetime = time.Minute
+// replacedKeyWindow is how long a replaced key keeps validating. A token
+// valid for longer stops validating once its key has been replaced that long.
+const replacedKeyWindow = time.Minute
 
 // MinKeyLength is the shortest HMAC key accepted, in bytes: the size of the
 // HS256 hash, as RFC 7518 requires.
@@ -31,7 +31,7 @@ const demoSecret = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" //nolint:gosec // the 
 var errEmpty = errors.New("the key file is empty or not a regular file")
 
 // Key holds the current HMAC key, which signs, and the ones it replaced less
-// than Lifetime ago, which still validate.
+// than replacedKeyWindow ago, which still validate.
 type Key struct {
 	path    string
 	logger  *zap.Logger
@@ -139,7 +139,7 @@ func (k *Key) rotate(secret []byte) {
 	}
 	now := k.now()
 	k.previous = slices.DeleteFunc(k.previous, func(r replaced) bool { return !now.Before(r.until) })
-	k.previous = append(k.previous, replaced{key: k.current, until: now.Add(Lifetime)})
+	k.previous = append(k.previous, replaced{key: k.current, until: now.Add(replacedKeyWindow)})
 	k.current = secret
 	k.mu.Unlock()
 	k.logger.Info("reloaded the JWT signing key", zap.String("path", k.path))

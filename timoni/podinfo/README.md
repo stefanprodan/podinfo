@@ -333,6 +333,8 @@ With TLS, the cluster nodes and Sentinels must announce hostnames, see the
 |---|---|---|---|
 | `jwt.existingSecret.name` | `string` | unset | Existing Secret holding the JWT signing key of 32 bytes or more, reloaded when rotated |
 | `jwt.key` | `string` | `jwt-key` | Secret key that holds the signing key |
+| `jwt.issuer` | `string` | unset | Issuer (`iss`) of the JWT tokens, `podinfo` when unset |
+| `jwt.maxTTL` | `string` | unset | Longest lifetime a JWT token can be requested with, such as `24h`; `1h` when unset |
 
 ### UI values
 

@@ -96,8 +96,21 @@ import (
 	// key of an existing Secret; a rotated key is reloaded and the
 	// previous one is accepted for one more minute.
 	jwt?: {
-		existingSecret: name: string & =~".+"
+		existingSecret?: name: string & =~".+"
 		key: *"jwt-key" | string & =~".+"
+		// The issuer of the tokens, podinfo when unset.
+		issuer?: string & =~".+"
+		// The longest lifetime a token can be requested with, such
+		// as 24h; 1h when unset.
+		maxTTL?: string & =~"^([0-9]+(h|m|s))+$" & =~"[1-9]"
+
+		_guard: "valid"
+		_guard: [
+			if existingSecret == _|_ if key != "jwt-key" {
+				"jwt.key requires jwt.existingSecret"
+			},
+			"valid",
+		][0]
 	}
 
 	// OpenTelemetry export of traces, metrics and logs over OTLP

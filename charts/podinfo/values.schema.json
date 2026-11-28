@@ -687,8 +687,15 @@
     "jwt": {
       "type": "object",
       "properties": {
+        "issuer": {
+          "type": "string"
+        },
         "key": {
           "type": "string"
+        },
+        "maxTTL": {
+          "type": "string",
+          "pattern": "^(([0-9]+[hms])*[0-9]*[1-9][0-9]*[hms]([0-9]+[hms])*)?$"
         },
         "secretName": {
           "type": "string"

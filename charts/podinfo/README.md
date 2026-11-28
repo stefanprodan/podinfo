@@ -109,6 +109,8 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `h2c.enabled`                                  | `false`                        | Serve HTTP/2 without TLS (h2c) on the HTTP port                                                     |
 | `jwt.secretName`                               | `""`                           | Secret holding the JWT signing key of 32 bytes or more, reloaded when rotated                       |
 | `jwt.key`                                      | `jwt-key`                      | Secret key that holds the signing key                                                               |
+| `jwt.issuer`                                   | `""`                           | Issuer (`iss`) of the JWT tokens, `podinfo` when empty                                              |
+| `jwt.maxTTL`                                   | `""`                           | Longest lifetime a JWT token can be requested with, `1h` when empty                                 |
 | `tls.enabled`                                  | `false`                        | Serve HTTPS on a second port with the certificate from `tls.secretName`                             |
 | `tls.secretName`                               | `None`                         | `kubernetes.io/tls` Secret with the certificate key pair, reloaded on rotation                      |
 | `tls.certPath`                                 | `/data/cert`                   | Path where the certificate key pair is mounted                                                      |

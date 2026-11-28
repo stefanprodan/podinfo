@@ -9,7 +9,16 @@ service TokenService {
   rpc TokenValidate(TokenValidateRequest) returns (TokenValidateResponse) {}
 }
 
-message TokenGenerateRequest {}
+message TokenGenerateRequest {
+  // The sub claim, anonymous when empty.
+  string subject = 1;
+  // The aud claim, left out when empty.
+  repeated string audience = 2;
+  // The validity of the token, one minute when zero.
+  int64 ttl_seconds = 3;
+  // Claims added to the token, the registered claim names are refused.
+  map<string, string> claims = 4;
+}
 
 message TokenGenerateResponse {
   string token = 1;
@@ -17,10 +26,25 @@ message TokenGenerateResponse {
   string message = 3;
 }
 
-message TokenValidateRequest {}
+message TokenValidateRequest {
+  // An audience the token must have, none when empty.
+  string audience = 1;
+  // Claims the token must have, by name. An array claim matches when one of
+  // its elements has the value.
+  map<string, string> claims = 2;
+}
 
 message TokenValidateResponse {
+  // The subject, same as the subject field, kept for compatibility.
   string token = 1;
   string expires_at = 2;
   string message = 3;
+  string subject = 4;
+  string issuer = 5;
+  repeated string audience = 6;
+  // The claims that are not registered ones, a value that is not a string
+  // is rendered as JSON.
+  map<string, string> claims = 7;
+  // Empty when the token has no iat claim.
+  string issued_at = 8;
 }
