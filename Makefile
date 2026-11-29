@@ -56,12 +56,12 @@ lint-go: golangci-lint ## Lint the Go code with golangci-lint.
 
 .PHONY: lint-ui
 lint-ui: ## Lint the web UI with Biome.
-	biome ci ui
+	cd ui && biome ci .
 
 .PHONY: lint-proto
 lint-proto: ## Lint the protos and check their formatting with buf.
-	buf lint
-	buf format --exit-code --diff
+	cd pkg/api/grpc && buf lint
+	cd pkg/api/grpc && buf format --exit-code --diff
 
 ##@ Generate
 
@@ -70,7 +70,7 @@ gen: gen-proto gen-swagger gen-chart-schema vendor-swagger-ui ## Run all generat
 
 .PHONY: gen-proto
 gen-proto: ## Generate the gRPC stubs with buf.
-	buf generate
+	cd pkg/api/grpc && buf generate
 
 .PHONY: gen-swagger
 gen-swagger: ## Generate the Swagger spec from the HTTP API annotations.

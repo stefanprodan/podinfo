@@ -1,6 +1,6 @@
 services:
   frontend:
-    build: ..
+    build: ../..
     command: ./podinfo --level debug --grpc-port 9999 --backend-url http://backend:9898/echo --grpc-backend-url grpc://backend:9999
     environment:
       OTEL_SERVICE_NAME: frontend
@@ -12,7 +12,7 @@ services:
     depends_on:
       - backend
   backend:
-    build: ..
+    build: ../..
     command: ./podinfo --level debug --grpc-port 9999
     environment:
       OTEL_SERVICE_NAME: backend

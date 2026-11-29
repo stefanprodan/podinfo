@@ -20,15 +20,16 @@ The project is structured as a Go module with the following components:
 │   ├── podcli/     # podinfo CLI
 │   └── podinfo/    # podinfo server
 ├── deploy/         # Kustomize demo with frontend, backend and cache
+│   └── otel/       # Docker Compose setup for OpenTelemetry
 ├── docs/           # API reference and guides, indexed in README.md
 ├── kustomize/      # Kustomize overlay
-├── otel/           # Docker Compose setup for OpenTelemetry
 ├── pkg/            # Go packages
 │   ├── api/grpc/   # gRPC services, protos and generated stubs
 │   ├── api/http/   # HTTP handlers, middlewares and the Swagger spec
 │   ├── signals/    # Signal handling and graceful shutdown
 │   ├── telemetry/  # OpenTelemetry setup and log correlation
 │   └── version/    # Release version and Git revision
+├── signing/        # Cosign and Notation public keys
 ├── test/           # End-to-end tests with Kubernetes Kind
 ├── timoni/         # Timoni module
 └── ui/             # Web UI and the vendored Swagger UI

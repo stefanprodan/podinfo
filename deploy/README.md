@@ -31,3 +31,5 @@ Deploy the demo in the `production` namespace:
 ```bash
 kustomize build ./overlays/production | kubectl apply -f-
 ```
+
+Run podinfo with Grafana otel-lgtm in Docker Compose with the [OpenTelemetry demo](otel/README.md).

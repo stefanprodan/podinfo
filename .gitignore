@@ -25,5 +25,5 @@ cue/cue.mod/gen/
 cue/go.mod
 cue/go.sum
 
-.notation/podinfo.csr
-.notation/podinfo.key
+signing/notation/podinfo.csr
+signing/notation/podinfo.key

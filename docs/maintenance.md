@@ -16,18 +16,18 @@ Workflow file names refer to `.github/workflows`.
 | Go modules | `go.mod` |
 | Alpine | `Dockerfile` |
 | swag | `go.mod` tool directive |
-| protoc-gen-go-grpc | `buf.gen.yaml` |
+| protoc-gen-go-grpc | `pkg/api/grpc/buf.gen.yaml` |
 | Helm chart values schema generator | `Makefile`, `gen-chart-schema` target |
 | Swagger UI | `Makefile`, `SWAGGER_UI_VERSION` and `SWAGGER_UI_SHA512` |
 | golangci-lint | `.golangci-lint-version` |
-| Biome | `biome.json`, `test.yml` |
+| Biome | `ui/biome.json`, `test.yml` |
 | buf | `test.yml` |
 | Helm | `test.yml`, `e2e.yml`, `release.yml` |
 | Notation | `release.yml` |
 | GitHub Actions | `.github/workflows` (Dependabot) |
 | Redis image | `charts/podinfo/values.yaml`, `deploy/bases/cache/deployment.yaml` |
 | e2e charts and images | `test/*.sh`, `e2e.yml` |
-| Grafana LGTM image | `otel/docker-compose.yaml` |
+| Grafana LGTM image | `deploy/otel/docker-compose.yaml` |
 | Timoni vendored schemas | `timoni/podinfo/cue.mod` |
 
 Not pinned: goreleaser and the Flux CLI run at their latest release, and govulncheck runs on
@@ -78,7 +78,7 @@ Stay on swag v1. The spec is Swagger 2.0 on purpose: `/swagger.json` is document
 input for Linkerd service profiles and Gloo route discovery.
 
 `protoc-gen-go` runs at the version of `google.golang.org/protobuf` in `go.mod`.
-`protoc-gen-go-grpc` is pinned in `buf.gen.yaml`. After changing either, run `make gen-proto`.
+`protoc-gen-go-grpc` is pinned in `pkg/api/grpc/buf.gen.yaml`. After changing either, run `make gen-proto`.
 
 The Helm chart values schema generator is pinned in the `gen-chart-schema` target.
 After changing it, run `make gen-chart-schema`.
@@ -110,7 +110,7 @@ Set the golangci-lint version in `.golangci-lint-version`. The Makefile and the 
 action in `test.yml` both read it. Run `make lint-go` and fix what the new version reports.
 Do not use `golangci-lint run --fix`, its fixers have produced wrong code in this repository.
 
-Set the Biome version in the `$schema` URL of `biome.json` and in `test.yml`.
+Set the Biome version in the `$schema` URL of `ui/biome.json` and in `test.yml`.
 `biome --version` must print the same version locally. Run `make lint-ui`.
 
 Set the buf version in `test.yml`. `buf --version` must print the same version locally.
@@ -141,7 +141,7 @@ action in `release.yml` and is set by hand.
   image is a literal further down in the same file.
 - OpenTelemetry Collector and grpcurl: variables at the top of `test/e2e-otel.sh`.
 - Registry image: the `registry` service of the `kind-timoni` job in `e2e.yml`.
-- Grafana LGTM: `otel/docker-compose.yaml`. Check it with the steps in `otel/README.md`,
+- Grafana LGTM: `deploy/otel/docker-compose.yaml`. Check it with the steps in `deploy/otel/README.md`,
   nothing in CI runs that stack.
 
 The `e2e` workflow tests the rest on Kubernetes Kind: `kind-helm` runs `test/e2e.sh` with the

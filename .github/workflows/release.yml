@@ -29,8 +29,8 @@ jobs:
       - name: Setup Notation signing keys
         run: |
           mkdir -p ~/.config/notation/localkeys/
-          cp ./.notation/signingkeys.json ~/.config/notation/
-          cp ./.notation/notation.crt ~/.config/notation/localkeys/
+          cp ./signing/notation/signingkeys.json ~/.config/notation/
+          cp ./signing/notation/notation.crt ~/.config/notation/localkeys/
           echo "$NOTATION_KEY" > ~/.config/notation/localkeys/notation.key
         env:
           NOTATION_KEY: ${{ secrets.NOTATION_SIGNING_KEY }}
