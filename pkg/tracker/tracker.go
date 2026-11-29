@@ -241,7 +241,7 @@ func (t *Tracker) work(ctx context.Context) {
 		}
 		reqCtx := trace.ContextWithSpanContext(ctx, req.span)
 		// A transaction, so that the hash never exists without an expiry.
-		// The heartbeat renews the expiry too, but only every 30 seconds.
+		// The heartbeat renews the expiry too, but only every 20 seconds.
 		_, err := t.client.TxPipelined(reqCtx, func(pipe redis.Pipeliner) error {
 			pipe.HIncrBy(reqCtx, t.requestsKey, req.name, 1)
 			pipe.Expire(reqCtx, t.requestsKey, ttl)

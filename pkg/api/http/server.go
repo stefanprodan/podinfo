@@ -291,7 +291,7 @@ func (s *Server) ListenAndServe() (*http.Server, *http.Server, *int32, *int32) {
 	}
 
 	if s.tracker != nil {
-		s.tracker.StartHeartbeat(30 * time.Second)
+		s.tracker.StartHeartbeat(20 * time.Second)
 	}
 
 	srv := s.startServer()
