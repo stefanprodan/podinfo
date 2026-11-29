@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-app
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: web-app
+    spec:
+      containers:
+        - name: podcli
+          image: ghcr.io/stefanprodan/podinfo:7.0.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - podcli
+            - echo
+            - http
+            - http://weather:9898/echo
+            - --rate=5
+            - --reconnect-interval=30s
+          resources:
+            limits:
+              cpu: 500m
+              memory: 64Mi
+            requests:
+              cpu: 10m
+              memory: 16Mi

@@ -23,7 +23,7 @@ variables and the request headers, with secret values masked. It is refreshed on
 
 The map button draws the [echo call graph](api.md#echo-call-graph): the browser, the pod that answered
 and the backends chained below it with `--backend-url`. A pod without backends, or one older than the
-call graph, is drawn alone.
+call graph, is drawn alone. The [microservices](microservices.md) example runs a graph of seven services to try it on.
 
 While the map is open, the page posts to `/api/echo` every ten seconds, and the Ping button adds an echo
 of its own. Polling pauses while the page is hidden. An echo fails after five seconds without an answer.
