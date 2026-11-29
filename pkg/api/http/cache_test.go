@@ -240,9 +240,7 @@ func TestCloseReleasesCache(t *testing.T) {
 	id := goroutineID()
 	srv := newCacheMockServer(t, &Config{CacheServer: "tcp://" + m.Addr()})
 	srv.tracker.StartHeartbeat(time.Hour)
-	if n := startedBy(id, "tracker.(*Tracker)"); n == 0 {
-		t.Fatal("no tracker goroutine is running before Close")
-	}
+	waitFor(t, "the tracker goroutines to start", func() bool { return startedBy(id, "tracker.(*Tracker)") > 0 })
 
 	srv.Stop()
 
