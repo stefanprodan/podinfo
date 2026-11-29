@@ -11,6 +11,7 @@ spec:
       labels:
         app.kubernetes.io/name: web-app
     spec:
+      enableServiceLinks: false
       containers:
         - name: podcli
           image: ghcr.io/stefanprodan/podinfo:7.0.0
