@@ -2,6 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Makefile for building, testing and releasing podinfo.
+#
+# Prerequisites:
+#   go             the version in go.mod
+#   golangci-lint  the version in .golangci-lint-version, built with a Go no older than go.mod
+#   biome, buf     the versions in .github/workflows/test.yml
+#   helm, timoni   for build-chart and build-timoni
+#   docker         for build-container
+#   gh             for prep-release
 
 TAG?=latest
 NAME:=podinfo
@@ -51,8 +59,8 @@ test: tidy fmt vet ## Run all unit tests.
 lint: lint-go lint-ui lint-proto ## Run all linters.
 
 .PHONY: lint-go
-lint-go: golangci-lint ## Lint the Go code with golangci-lint.
-	$(GOLANGCI_LINT) run
+lint-go: ## Lint the Go code with golangci-lint.
+	golangci-lint run
 
 .PHONY: lint-ui
 lint-ui: ## Lint the web UI with Biome.
@@ -88,8 +96,6 @@ vendor-swagger-ui: ## Vendor the Swagger UI from the swagger-ui-dist npm package
 	tar -xzf $$tgz -C ui/swagger/dist --strip-components=1 package/swagger-ui-bundle.js package/swagger-ui-bundle.js.LICENSE.txt package/swagger-ui.css package/LICENSE package/NOTICE && \
 	echo "Swagger UI $(SWAGGER_UI_VERSION) vendored in ui/swagger/dist"
 
-# values.schema.json is generated from values.yaml and its "@schema" comments.
-# The root stays open for the keys Helm passes to a subchart, such as the dependency condition.
 .PHONY: gen-chart-schema
 gen-chart-schema: ## Generate the Helm chart values schema.
 	cd charts/podinfo && go run github.com/losisin/helm-values-schema-json/v2@v2.4.0 -f values.yaml -o values.schema.json --draft 7 --indent 2 --no-additional-properties --schema-root.additional-properties
@@ -150,18 +156,6 @@ prep-release: ## Create the release PR for TAG (defaults to the next minor).
 release: ## Tag the current version and push the tag.
 	git tag -s -m $(VERSION) $(VERSION)
 	git push origin $(VERSION)
-
-##@ Dependencies
-
-LOCALBIN ?= $(CURDIR)/bin
-GOLANGCI_LINT_VERSION ?= $(shell cat .golangci-lint-version)
-GOLANGCI_LINT = $(LOCALBIN)/golangci-lint-$(GOLANGCI_LINT_VERSION)
-
-.PHONY: golangci-lint
-golangci-lint: $(GOLANGCI_LINT) ## Download golangci-lint locally if necessary.
-$(GOLANGCI_LINT):
-	GOBIN=$(LOCALBIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-	mv $(LOCALBIN)/golangci-lint $(GOLANGCI_LINT)
 
 ##@ General
 

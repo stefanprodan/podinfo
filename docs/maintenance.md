@@ -44,7 +44,7 @@ The Go minor version is set in four places that must agree:
 
 golangci-lint refuses to run when it was built with an older Go than the `go` line,
 so update golangci-lint in the same pull request when the minor version changes.
-Delete `bin/golangci-lint-*` after changing the local Go version, `make lint-go` rebuilds it.
+`golangci-lint version` must print a Go no older than the `go` line.
 
 ## Go modules
 
@@ -106,8 +106,9 @@ relax `swaggerCSP` in `pkg/api/http/swagger.go` rather than loading anything fro
 
 ## Linters
 
-Set the golangci-lint version in `.golangci-lint-version`. The Makefile and the golangci-lint
-action in `test.yml` both read it. Run `make lint-go` and fix what the new version reports.
+Set the golangci-lint version in `.golangci-lint-version`, the golangci-lint action in `test.yml`
+reads it. `golangci-lint version` must print the same version locally.
+Run `make lint-go` and fix what the new version reports.
 Do not use `golangci-lint run --fix`, its fixers have produced wrong code in this repository.
 
 Set the Biome version in the `$schema` URL of `ui/biome.json` and in `test.yml`.
