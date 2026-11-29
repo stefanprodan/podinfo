@@ -6,6 +6,7 @@
 * `GET /api/info` returns the runtime information as JSON, polled by the web UI
 * `GET /api/pod` returns the runtime information, the environment variables and the request headers of one pod, with secret values masked, polled by the web UI while its spec sheet is open
 * `GET /version` prints podinfo version and git commit hash
+* `GET /uptime` returns the time since the server started as JSON, with `started_at`, `uptime` as a Go duration and `seconds`
 * `GET /metrics` returns HTTP requests duration and Go runtime metrics
 * `GET /healthz` used by Kubernetes liveness probe
 * `GET /readyz` used by Kubernetes readiness probe

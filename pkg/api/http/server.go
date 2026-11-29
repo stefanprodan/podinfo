@@ -107,11 +107,13 @@ type Server struct {
 	ui           *uiPage
 	swagger      *swaggerDocs
 	metrics      *prometheusMiddleware
+	startedAt    time.Time
 }
 
 // NewServer returns a Server for config and connects to the cache when one is
-// configured. It normalizes config.Prefix in place, and returns an error when
-// the UI, SPIFFE or cache settings are invalid.
+// configured. It records the start time reported by /uptime, normalizes
+// config.Prefix in place, and returns an error when the UI, SPIFFE or cache
+// settings are invalid.
 func NewServer(config *Config, logger *zap.Logger) (*Server, error) {
 	config.Prefix = normalizePrefix(config.Prefix)
 
@@ -149,7 +151,8 @@ func NewServer(config *Config, logger *zap.Logger) (*Server, error) {
 		backend: newBackendClient(newBackendTransport(newBackendDialer(config.HTTPClientDialTimeout))),
 		tokens:  token.NewService(token.DemoKey()),
 
-		metrics: defaultPrometheusMiddleware(),
+		metrics:   defaultPrometheusMiddleware(),
+		startedAt: time.Now(),
 	}
 	if cacheOpts != nil {
 		redis.SetLogger(cacheLogger{logger})
@@ -208,6 +211,7 @@ func (s *Server) registerHandlers() {
 	}
 	s.router.PathPrefix(s.prefixedPath("/ui/")).Handler(http.StripPrefix(s.prefixedPath("/ui"), http.FileServerFS(s.ui.assets))).Methods("GET", "HEAD")
 	s.router.HandleFunc(s.prefixedPath("/version"), s.versionHandler).Methods("GET")
+	s.router.HandleFunc(s.prefixedPath("/uptime"), s.uptimeHandler).Methods("GET")
 	s.router.HandleFunc(s.prefixedPath("/echo"), s.echoHandler)
 	s.router.PathPrefix(s.prefixedPath("/echo/")).HandlerFunc(s.echoHandler)
 	s.router.HandleFunc(s.prefixedPath("/env"), s.envHandler).Methods("GET", "POST")

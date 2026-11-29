@@ -1395,6 +1395,26 @@
                 }
             }
         },
+        "/uptime": {
+            "get": {
+                "description": "returns the time since the podinfo server started",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "HTTP API"
+                ],
+                "summary": "Uptime",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/http.UptimeResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/version": {
             "get": {
                 "description": "returns podinfo version and git commit hash",
@@ -1669,6 +1689,25 @@
                 },
                 "sub": {
                     "type": "string"
+                }
+            }
+        },
+        "http.UptimeResponse": {
+            "type": "object",
+            "properties": {
+                "seconds": {
+                    "description": "Seconds is the time since StartedAt in whole seconds.",
+                    "type": "integer",
+                    "example": 3723
+                },
+                "started_at": {
+                    "description": "StartedAt is when the HTTP server was created, in UTC.",
+                    "type": "string"
+                },
+                "uptime": {
+                    "description": "Uptime is the time since StartedAt as a Go duration rounded to the second.",
+                    "type": "string",
+                    "example": "1h2m3s"
                 }
             }
         },

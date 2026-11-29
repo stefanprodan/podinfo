@@ -57,6 +57,7 @@ func NewMockServer() *Server {
 		backend: newBackendClient(newBackendTransport(newBackendDialer(config.HTTPClientDialTimeout))),
 		tokens:  token.NewService(token.DemoKey()),
 
-		metrics: newPrometheusMiddleware(reg, reg),
+		metrics:   newPrometheusMiddleware(reg, reg),
+		startedAt: time.Now(),
 	}
 }
