@@ -21,10 +21,11 @@ import (
 )
 
 // echoConnectParams are the connect parameters of the podinfo gRPC backend
-// client, so that calls recover within 5s after the server comes back.
+// client, so that calls recover within 5s after the server comes back and
+// fail within 2s when the server drops the connects.
 var echoConnectParams = grpc.ConnectParams{
 	Backoff:           backoff.Config{BaseDelay: time.Second, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 5 * time.Second},
-	MinConnectTimeout: 5 * time.Second,
+	MinConnectTimeout: 2 * time.Second,
 }
 
 type grpcSender struct {

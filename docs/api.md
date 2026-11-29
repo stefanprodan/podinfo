@@ -115,6 +115,11 @@ The response is `200` and gRPC `OK` when backends fail. List the failed calls wi
 The body of a backend is not returned, so the response grows with the number of backends in the graph, not with the body.
 Redirects are not followed: a `3xx` backend response is a failed call, like a `4xx` or `5xx`.
 
+A backend that drops the connects, like a Service without endpoints on some clusters, is a failed call once the connect
+times out. Over HTTP every call waits for `--http-client-dial-timeout`, `2s` by default, which also bounds the DNS lookup.
+Over gRPC the first calls wait up to 2s, then the calls fail at once while the connection is retried in the background.
+`--http-client-timeout` and `--grpc-client-timeout` limit the whole call, `2m` by default.
+
 The echo responses have an `X-Hostname` header, also on their errors, the error responses of `--random-error` and the `500`
 of fault injection. Calls to the backends carry the depth of the call in the `X-Echo-Depth` header and
 `x-echo-depth` gRPC metadata, from `1` for the backends of the first service. A service at depth `10` does not
