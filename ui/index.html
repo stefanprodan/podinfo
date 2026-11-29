@@ -11,6 +11,8 @@
 <link rel="apple-touch-icon" href="{{.Prefix}}/ui/apple-touch-icon.png">
 <link rel="stylesheet" href="{{.Prefix}}/ui/podinfo.css">
 <script src="{{.Prefix}}/ui/podinfo.js" type="module"></script>
+<link rel="modulepreload" href="{{.Prefix}}/ui/traffic.js">
+<link rel="modulepreload" href="{{.Prefix}}/ui/helpers.js">
 </head>
 <body data-prefix="{{.Prefix}}">
 <main class="poster">
@@ -52,11 +54,23 @@
         </div>
       </article>
     </section>
+    <section class="map" id="map" aria-labelledby="map-title" tabindex="-1" inert>
+      <header class="map-head">
+        <h2 id="map-title">Traffic map</h2>
+        <p class="map-sum"></p>
+      </header>
+      <div class="currents"><svg aria-hidden="true"></svg></div>
+      <ul class="map-calls sr" aria-label="Calls made by the last echo"></ul>
+      <p class="map-status sr" role="status"></p>
+    </section>
   </div>
   <div class="foot">
     <button class="ping" type="button"><span>Ping</span><span class="fill" aria-hidden="true">Ping</span></button>
     <span class="pings" role="status"></span>
-    <button class="flip" type="button" aria-controls="details" aria-expanded="false" aria-label="Pod details" title="Pod details">
+    <button class="flip" type="button" data-opens="map" aria-controls="map" aria-expanded="false" aria-label="Traffic map" title="Traffic map">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M7.5 15.5c4.5 0 4.5-7 9-7" fill="none" stroke-width="1.7"/><path d="M7.5 15.5h.01M16.5 8.5h.01" stroke-width="4"/></svg>
+    </button>
+    <button class="flip" type="button" data-opens="details" aria-controls="details" aria-expanded="false" aria-label="Pod details" title="Pod details">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M12 11v6"/><path d="M12 7.2h.01" stroke-width="2.6"/></svg>
     </button>
     <a href="{{.Prefix}}/swagger/" aria-label="Swagger API docs" title="Swagger API docs">

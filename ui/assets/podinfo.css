@@ -6,6 +6,7 @@
   --faint: rgba(255, 255, 255, 0.28);
   --shine: rgba(255, 255, 255, 0.05);
   --deep: rgba(0, 0, 0, 0.34);
+  --fail: #ffb1a3;
   --bar: 18px;
   --condensed:
     "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow",
@@ -13,6 +14,7 @@
 }
 
 :root[data-ink="dark"] {
+  --fail: #9f2318;
   --ink: var(--dark);
   --soft: color-mix(in srgb, var(--dark) 80%, transparent);
   --faint: color-mix(in srgb, var(--dark) 24%, transparent);
@@ -169,7 +171,7 @@ body {
   transition: opacity 0.3s 0.25s;
 }
 
-[data-view="details"] .stage {
+[data-view] .stage {
   opacity: 0;
   transition-delay: 0s;
 }
@@ -411,6 +413,304 @@ body {
   vertical-align: -0.1em;
 }
 
+/* The traffic map covers the deck. traffic.js draws it into .currents. */
+.map {
+  position: absolute;
+  inset: clamp(12px, 3vh, 32px) 0 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    visibility 0s 0.25s;
+}
+
+.map:focus {
+  outline: none;
+}
+
+[data-view="map"] .map {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity 0.4s 0.2s,
+    visibility 0s;
+}
+
+.map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6em;
+}
+
+.map-head h2 {
+  margin: 0;
+  font-size: clamp(1.1rem, 2vw, 1.4rem);
+  font-weight: 600;
+}
+
+.map-sum {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-sum .bad {
+  color: var(--fail);
+}
+
+/* A graph taller than the map scrolls inside it. The gutter is reserved, so the
+   drawing keeps its width when the scrollbar shows. */
+.currents {
+  --fade: 32px;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--faint) transparent;
+}
+
+/* A map that scrolls fades at the bottom, and at the top once scrolled. The mask
+   would clip a focus ring on .currents, so .map draws it. */
+.currents.scrolls {
+  -webkit-mask-image: linear-gradient(
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+  mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent);
+}
+
+.currents.scrolls.scrolled {
+  -webkit-mask-image: linear-gradient(
+    transparent,
+    #000 var(--fade),
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    transparent,
+    #000 var(--fade),
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.currents:focus-visible {
+  outline: none;
+}
+
+.map:has(.currents:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+
+/* While the map is open the poster fits the viewport, so the footer stays in
+   view and the map is the only thing that scrolls. */
+[data-view="map"] .poster {
+  height: 100dvh;
+}
+
+[data-view="map"] .deck {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.currents svg {
+  display: block;
+}
+
+.currents svg > g {
+  transition: opacity 0.4s;
+}
+
+.map[data-down] .currents svg > g {
+  opacity: 0.35;
+}
+
+/* A new hop fades in when the trip reaches it, one that is gone fades out. */
+.hop,
+.call {
+  transition: opacity 0.4s;
+}
+
+.hop.entering,
+.call.entering,
+.hop.leaving,
+.call.leaving {
+  opacity: 0;
+}
+
+.track {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 2;
+}
+
+.glow {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 1.4s ease-out;
+}
+
+.glow.lit {
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.call.failed .track {
+  stroke: var(--fail);
+  stroke-dasharray: 3 7;
+  opacity: 0.8;
+}
+
+.latency {
+  fill: var(--soft);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.4s;
+}
+
+.call.failed .latency {
+  fill: var(--ink);
+}
+
+/* A call shows its previous time, dimmed, until its response is back. */
+.call.waiting .latency {
+  opacity: 0.7;
+}
+
+.halo {
+  fill: var(--ink);
+  opacity: 0.08;
+}
+
+.disc {
+  fill: var(--color);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.hop.pod .disc {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.core {
+  fill: var(--ink);
+  opacity: 0.35;
+  transition: opacity 1.2s ease-out;
+}
+
+.core.on {
+  opacity: 1;
+  transition: opacity 0.1s;
+}
+
+.hop.pod .core {
+  fill: var(--color);
+  opacity: 1;
+}
+
+.glyph {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+/* A failed hop is dashed as well as colored, for posters close to the failure color. */
+.hop.failed .disc {
+  stroke: var(--fail);
+  stroke-dasharray: 5 4;
+}
+
+.hop.failed .core {
+  fill: var(--fail);
+  opacity: 1;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ring.hit {
+  animation: hit 0.9s ease-out;
+}
+
+@keyframes hit {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.hop .name {
+  fill: var(--ink);
+  font-family: var(--condensed);
+  font-stretch: condensed;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.hop .sub {
+  fill: var(--soft);
+  font-size: 12.5px;
+}
+
+.hop .why {
+  fill: var(--fail);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.packet {
+  fill: var(--ink);
+  filter: drop-shadow(0 0 6px var(--ink));
+}
+
+.packet.back {
+  opacity: 0.7;
+}
+
+.packet.bad {
+  fill: var(--fail);
+  filter: drop-shadow(0 0 6px var(--fail));
+}
+
+.burst {
+  fill: none;
+  stroke: var(--fail);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: burst 0.7s ease-out forwards;
+}
+
+@keyframes burst {
+  to {
+    opacity: 0;
+    transform: scale(8.5);
+  }
+}
+
 .id {
   flex: 1;
   min-width: 0;
@@ -543,6 +843,16 @@ body {
 
 .share {
   margin-top: clamp(20px, 4vh, 44px);
+  transition: opacity 0.3s 0.25s;
+}
+
+/* The traffic map takes the whole deck, the rollout bar included. */
+[data-view="map"] .share {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    visibility 0s 0.25s;
 }
 
 .bar {
@@ -670,8 +980,11 @@ body {
   color: var(--soft);
 }
 
-.flip {
+.pings + .flip {
   margin-left: auto;
+}
+
+.flip {
   padding: 0;
   border: 0;
   background: transparent;
@@ -735,6 +1048,10 @@ body {
   .col + .col {
     border-left: 0;
     border-top: 1px solid var(--rule);
+  }
+
+  .currents {
+    margin-top: 12px;
   }
 }
 

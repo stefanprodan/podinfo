@@ -64,7 +64,11 @@ func TestIndexHandler(t *testing.T) {
 				`src="/logo.gif"`,
 				`href="` + base + `/ui/podinfo.css"`,
 				`src="` + base + `/ui/podinfo.js"`,
+				`href="` + base + `/ui/traffic.js"`,
+				`href="` + base + `/ui/helpers.js"`,
 				`href="` + base + `/swagger/"`,
+				`aria-controls="map"`,
+				`class="currents"`,
 			} {
 				if !strings.Contains(body, want) {
 					t.Errorf("body does not contain %s", want)
@@ -141,6 +145,8 @@ func TestUIAssets(t *testing.T) {
 		"apple-touch-icon.png": "image/png",
 		"podinfo.css":          "text/css; charset=utf-8",
 		"podinfo.js":           "text/javascript; charset=utf-8",
+		"traffic.js":           "text/javascript; charset=utf-8",
+		"helpers.js":           "text/javascript; charset=utf-8",
 		"cuddle_clap.gif":      "image/gif",
 		"cuddle_bunny.gif":     "image/gif",
 	}

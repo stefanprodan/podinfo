@@ -19,6 +19,32 @@ variables and the request headers, with secret values masked. It is refreshed on
 
 ![podinfo-ui-sheet](https://raw.githubusercontent.com/stefanprodan/podinfo/gh-pages/screens/podinfo-ui-v7-sheet.png)
 
+## Traffic map
+
+The map button draws the [echo call graph](api.md#echo-call-graph): the browser, the pod that answered
+and the backends chained below it with `--backend-url`. A pod without backends, or one older than the
+call graph, is drawn alone.
+
+While the map is open, the page posts to `/api/echo` every ten seconds, and the Ping button adds an echo
+of its own. Polling pauses while the page is hidden. An echo fails after five seconds without an answer.
+The map then shows when the echo failed, dims the last graph and keeps retrying.
+
+![podinfo-ui-map](https://raw.githubusercontent.com/stefanprodan/podinfo/gh-pages/screens/podinfo-ui-v7-map.png)
+
+Each echo sends a packet out along every call and back once the calls below it have answered.
+A packet crosses slower on a call that took 100 ms or more of its own time. A call keeps its previous
+time until its response is back. A failed call shows its reason, such as "connection refused" or
+"HTTP 500", when the packet reaches it, and a call that got no answer breaks off on the way.
+
+The map holds still while the packets travel, and an echo that answers in the meantime is drawn when
+they land. When the graph changes between echoes, the hops that stay glide to their new places,
+a backend that is gone fades out and a new one appears as the first packet reaches it.
+With reduced motion the map updates without packets. The background keeps its color while the map
+is open.
+
+Wide screens draw the graph left to right. Phones, and graphs too deep for the window, draw it
+top to bottom as a list. Either scrolls when it is taller than the map.
+
 ## Configuration
 
 | Flag           | Description                                                                              |
