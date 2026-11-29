@@ -260,10 +260,10 @@ func (s *Server) registerMiddlewares() {
 	s.router.Use(s.faultInjectionMiddleware)
 	if s.config.RandomDelay {
 		randomDelayer := NewRandomDelayMiddleware(s.config.RandomDelayMin, s.config.RandomDelayMax, s.config.RandomDelayUnit)
-		s.router.Use(randomDelayer.Handler)
+		s.router.Use(s.exemptFaultExcluded(randomDelayer.Handler))
 	}
 	if s.config.RandomError {
-		s.router.Use(NewRandomErrorMiddleware().Handler)
+		s.router.Use(s.exemptFaultExcluded(NewRandomErrorMiddleware().Handler))
 	}
 }
 

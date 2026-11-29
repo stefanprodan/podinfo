@@ -110,8 +110,8 @@ func checkBodySize(size int) error {
 	return nil
 }
 
-// traced reports whether the method gets a server span and is counted in the
-// cache, which leaves out the health checks and reflection.
+// traced reports whether the method gets a server span, is counted in the
+// cache and is faulted, which leaves out the health checks and reflection.
 func traced(fullMethod string) bool {
 	return tracedFilter(&stats.RPCTagInfo{FullMethodName: fullMethod})
 }
@@ -143,6 +143,9 @@ func (s *Server) serverOptions(m *metrics) []grpc.ServerOption {
 		unary = append(unary, s.unaryTrackInterceptor)
 		stream = append(stream, s.streamTrackInterceptor)
 	}
+	f := s.newFaults()
+	unary = append(unary, s.unaryHostnameInterceptor, f.unaryInterceptor)
+	stream = append(stream, f.streamInterceptor)
 	return []grpc.ServerOption{
 		grpc.MaxRecvMsgSize(maxRecvMsgSize),
 		grpc.StatsHandler(otelgrpc.NewServerHandler(otelgrpc.WithFilter(tracedFilter))),

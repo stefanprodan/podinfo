@@ -82,8 +82,8 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `ui.logo`                                      | `None`                         | UI logo                                                                                            |
 | `prefix`                                       | `/`                            | URL path prefix for HTTP routes (e.g. `/foo` maps `/api/info` to `/foo/api/info`)                 |
 | `host`                                         | `None`                         | Host address to bind the HTTP and gRPC servers to, all interfaces when not set                      |
-| `faults.delay`                                 | `false`                        | Random HTTP response delays between 0 and 5 seconds                                                |
-| `faults.error`                                 | `false`                        | 1/3 chances of a random HTTP response error                                                        |
+| `faults.delay`                                 | `false`                        | Random response delays between 0 and 5 seconds                                                     |
+| `faults.error`                                 | `false`                        | 1/3 chances of a random response error                                                             |
 | `faults.unhealthy`                             | `false`                        | When set, the healthy state is never reached                                                       |
 | `faults.unready`                               | `false`                        | When set, the ready state is never reached                                                         |
 | `faults.testFail`                              | `false`                        | When set, a helm test is included which always fails                                               |

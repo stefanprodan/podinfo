@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -191,6 +192,53 @@ func TestGrpcEchoBackendErrorHostname(t *testing.T) {
 		t.Errorf("backend = %v, want the hostname, Unavailable and the status message", b)
 	}
 	wantDuration(t, backends[0])
+}
+
+// newFaultedEchoBackend returns the Echo client of a podinfo server named
+// backend, set up by configure.
+func newFaultedEchoBackend(t *testing.T, configure func(*Server)) echoBackend {
+	t.Helper()
+	s := &Server{logger: zap.NewNop(), config: &Config{Hostname: "backend"}}
+	configure(s)
+	srv, _ := s.newServer()
+	return echoBackend{url: "backend:9999", client: echov1.NewEchoServiceClient(newBufconnClient(t, srv))}
+}
+
+func TestGrpcEchoBackendFaults(t *testing.T) {
+	t.Run("fault injection", func(t *testing.T) {
+		client := newEchoClient(t, waitTimeout, newFaultedEchoBackend(t, func(s *Server) {
+			s.SetFaultInjection(func() bool { return true })
+		}))
+
+		res, err := client.Echo(context.Background(), &echov1.EchoRequest{Body: "ping"})
+		if err != nil {
+			t.Fatalf("Echo returned error %v", err)
+		}
+		if b := res.GetBackends()[0]; b.GetHostname() != "backend" || b.GetCode() != "Internal" || b.GetError() != "fault injection enabled" {
+			t.Errorf("backend = %v, want the hostname, Internal and fault injection enabled", b)
+		}
+	})
+
+	t.Run("random error", func(t *testing.T) {
+		client := newEchoClient(t, waitTimeout, newFaultedEchoBackend(t, func(s *Server) { s.config.RandomError = true }))
+
+		for range 100 {
+			res, err := client.Echo(context.Background(), &echov1.EchoRequest{Body: "ping"})
+			if err != nil {
+				t.Fatalf("Echo returned error %v", err)
+			}
+			b := res.GetBackends()[0]
+			if b.GetError() == "" {
+				continue
+			}
+			if b.GetHostname() != "backend" || b.GetError() != "random error" ||
+				!slices.Contains([]string{"Internal", "InvalidArgument", "Aborted"}, b.GetCode()) {
+				t.Errorf("backend = %v, want the hostname, a random error code and random error", b)
+			}
+			return
+		}
+		t.Fatal("no random error in 100 calls")
+	})
 }
 
 func TestGrpcEchoDepth(t *testing.T) {

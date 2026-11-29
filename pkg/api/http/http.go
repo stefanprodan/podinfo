@@ -23,6 +23,7 @@ import (
 const maxRequestBodySize = limits.MaxBodySize
 
 // RandomErrorMiddleware fails one request in three with a 500, 400 or 409.
+// The server leaves out the paths excluded from fault injection.
 type RandomErrorMiddleware struct {
 	intn func(n int) int
 }

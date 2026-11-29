@@ -36,13 +36,11 @@ type echoBackend struct {
 	client echov1.EchoServiceClient
 }
 
-// Echo returns the body and the hostname, also sent as the x-hostname
-// header, and calls Echo on every backend concurrently, reporting each call
-// with the backends it called in --grpc-backend-url order. At
-// limits.MaxEchoDepth of x-echo-depth it reports the backends as failed
-// without calling them.
+// Echo returns the body and the hostname, and calls Echo on every backend
+// concurrently, reporting each call with the backends it called in
+// --grpc-backend-url order. At limits.MaxEchoDepth of x-echo-depth it reports
+// the backends as failed without calling them.
 func (s *echoServer) Echo(ctx context.Context, req *echov1.EchoRequest) (*echov1.EchoResponse, error) {
-	_ = grpc.SetHeader(ctx, metadata.Pairs("x-hostname", s.config.Hostname))
 	if err := checkBodySize(len(req.GetBody())); err != nil {
 		return nil, err
 	}
@@ -110,6 +108,15 @@ func (s *echoServer) Echo(ctx context.Context, req *echov1.EchoRequest) (*echov1
 		return nil, status.FromContextError(ctx.Err()).Err()
 	}
 	return res, nil
+}
+
+// unaryHostnameInterceptor sends the hostname as the x-hostname header of
+// Echo, also when the call fails before the handler.
+func (s *Server) unaryHostnameInterceptor(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	if info.FullMethod == echov1.EchoService_Echo_FullMethodName {
+		_ = grpc.SetHeader(ctx, metadata.Pairs("x-hostname", s.config.Hostname))
+	}
+	return handler(ctx, req)
 }
 
 var errMaxEchoDepth = fmt.Errorf("max echo depth of %d exceeded", limits.MaxEchoDepth)
