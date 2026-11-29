@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Fake API for reviewing the UI with `make run-ui-demo`; not embedded in the binary.
-// Plays a Flagger canary release from 6.17.0, which predates /api/pod and answers it
-// with 404, to 7.0.0: the canary pods take a growing share of traffic up to half, the
-// primary is promoted to the new version, then the API goes away for a few seconds.
-// Every fourth ping fails.
+// Plays a Flagger canary release from 7.0.0 in blue to 7.0.1 in green: the canary pods
+// take a growing share of traffic up to half, the primary is promoted to the new
+// version, then the API goes away for a few seconds.
+// Echo answers with the calls of a weather service: satellite fails one call in three,
+// forecast is sometimes slow, and every seventh echo fails.
 
 let step = 0,
-  pings = 0;
+  pings = 0,
+  host = "";
 
 function info() {
   step++;
@@ -30,18 +32,19 @@ function info() {
           "podinfo-primary-7b5c6d8f9-zl2pj",
         ];
   const next = promoted || canary;
+  host = pods[Math.floor(Math.random() * pods.length)];
   return {
-    hostname: pods[Math.floor(Math.random() * pods.length)],
-    version: next ? "7.0.0" : "6.17.0",
+    hostname: host,
+    version: next ? "7.0.1" : "7.0.0",
     revision: next
-      ? "59437a333ca331d7f50947a03d389dc26e7a5123"
-      : "1c192f7a8e6990b4d2f0c3e5a7b9d1f3e5a7c9b1",
-    color: next ? "#1f4e8c" : "#34577c",
+      ? "a4e2c7d9f1b3586e0c2d4f6a8b1c3e5d7f9a2b4c"
+      : "59437a333ca331d7f50947a03d389dc26e7a5123",
+    color: next ? "#2f7d4f" : "#1f4e8c",
     message: "greetings from podinfo",
     logo: "/ui/cuddle_clap.gif",
     goos: "linux",
     goarch: "amd64",
-    runtime: next ? "go1.27.4" : "go1.26.2",
+    runtime: "go1.27.4",
     num_goroutine: String(7 + Math.floor(Math.random() * 4)),
     num_cpu: "4",
   };
@@ -85,9 +88,82 @@ const headers = {
 
 function pod() {
   const { color, logo, message, ...runtime } = info();
-  if (runtime.version.startsWith("6."))
-    return new Response("404 page not found", { status: 404 });
   return json({ ...runtime, env: env(runtime.hostname, color), headers }, 200);
+}
+
+const between = (min, max) => min + Math.random() * (max - min);
+const seconds = (ms) => `${(ms / 1000).toFixed(6)}s`;
+const took = (calls) =>
+  Math.max(0, ...calls.map((c) => parseFloat(c.duration) * 1000));
+
+// A call takes its own time plus the slowest of the calls it makes.
+function call(url, hostname, ms, backends = []) {
+  return {
+    url,
+    status: backends.length ? 200 : 202,
+    duration: seconds(ms + took(backends)),
+    hostname,
+    ...(backends.length ? { backends } : {}),
+  };
+}
+
+function satellite() {
+  const url = "http://satellite:9898/echo";
+  const roll = Math.random();
+  if (roll < 0.2)
+    return {
+      url,
+      duration: seconds(between(1, 3)),
+      error: `Post "${url}": dial tcp 10.96.122.242:9898: connect: connection refused`,
+    };
+  if (roll < 0.33)
+    return {
+      url,
+      status: 500,
+      duration: seconds(between(30, 60)),
+      hostname: "satellite-5d7b9c6f8-q8wlr",
+      error: "response status code 500",
+    };
+  return call(url, "satellite-5d7b9c6f8-q8wlr", between(10, 20));
+}
+
+function graph() {
+  const slow = Math.random() < 0.15;
+  return {
+    // The pod that answered the last poll, renamed to the root of the graph.
+    hostname: host.replace(/^podinfo(-primary)?/, "weather"),
+    body: "{}",
+    backends: [
+      call(
+        "http://nowcast:9898/echo",
+        "nowcast-7b9d5c8f4-k2xvq",
+        between(4, 9),
+        [
+          call(
+            "http://station:9898/echo",
+            "station-6c8f7d9b5-m4tzn",
+            between(5, 12),
+          ),
+          satellite(),
+          call(
+            "http://radar:9898/echo",
+            "radar-8f6c4d7b9-z5nkp",
+            between(8, 16),
+          ),
+        ],
+      ),
+      call(
+        "http://forecast:9898/echo",
+        "forecast-6d9f8b7c5-t7hxs",
+        slow ? between(300, 600) : between(10, 20),
+      ),
+      call(
+        "http://climate:9898/echo",
+        "climate-7c5b8d6f9-w2jgm",
+        between(6, 14),
+      ),
+    ],
+  };
 }
 
 window.fetch = (url) => {
@@ -96,13 +172,11 @@ window.fetch = (url) => {
   if (String(url).endsWith("/api/pod"))
     return new Promise((resolve) => resolve(pod()));
   return new Promise((resolve, reject) => {
-    const fail = ++pings % 4 === 0;
-    setTimeout(
-      () => {
-        if (fail) reject(new TypeError("demo failure"));
-        else resolve(json({}, 202));
-      },
-      200 + Math.random() * 900,
-    );
+    const fail = ++pings % 7 === 0;
+    const answer = graph();
+    setTimeout(() => {
+      if (fail) reject(new TypeError("demo failure"));
+      else resolve(json(answer, 200));
+    }, between(6, 14) + took(answer.backends));
   });
 };

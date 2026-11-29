@@ -1,6 +1,9 @@
 // Copyright 2026 Stefan Prodan.
 // SPDX-License-Identifier: Apache-2.0
 
+import { $, el, request, setText, still } from "./helpers.js";
+import { closeTraffic, openTraffic, pingEcho } from "./traffic.js";
+
 const POLL_MS = 2000;
 const TIMEOUT_MS = 1500;
 const WINDOW = 30;
@@ -9,8 +12,6 @@ const PING_FAILED_MS = 1600;
 const MASKED = "[REDACTED]";
 const LONG = 40;
 
-const prefix = document.body.dataset.prefix;
-const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
 const themeColor = $('meta[name="theme-color"]');
 const message = $(".message");
@@ -27,44 +28,30 @@ const share = $(".share");
 const bar = $(".bar");
 const labels = $(".labels");
 const details = $(".details");
-const sheet = $(".sheet");
-const host = $(".host");
-const facts = $(".facts");
+const sheet = $(".details .sheet");
+const host = $(".details .host");
+const facts = $(".details .facts");
 const offline = $(".offline");
+const map = $(".map");
 const stamp = $(".stamp");
 const stampVersion = $(".stamp b");
 const announcer = $(".announcer");
 const ping = $(".ping");
 const pings = $(".pings");
-const flip = $(".flip");
+const flips = document.querySelectorAll(".flip");
 const pixel = document
   .createElement("canvas")
   .getContext("2d", { willReadFrequently: true });
 pixel.canvas.width = pixel.canvas.height = 1;
 
-function request(path, options) {
-  const abort = new AbortController();
-  setTimeout(() => abort.abort(), TIMEOUT_MS);
-  return fetch(
-    prefix + path,
-    Object.assign({ signal: abort.signal }, options),
-  ).then((res) => {
-    if (!res.ok)
-      throw Object.assign(new Error(`HTTP ${res.status}`), {
-        status: res.status,
-      });
-    return res;
-  });
-}
-
 // Pods of a version older than /api/pod answer it with 404; they still count as up.
 function getInfo(sheetOpen) {
   const fetched = sheetOpen
-    ? request("/api/pod").catch((err) => {
-        if (err.status === 404) return request("/api/info");
+    ? request("/api/pod", {}, TIMEOUT_MS).catch((err) => {
+        if (err.status === 404) return request("/api/info", {}, TIMEOUT_MS);
         throw err;
       })
-    : request("/api/info");
+    : request("/api/info", {}, TIMEOUT_MS);
   return fetched
     .then((res) => res.json())
     .then((info) => {
@@ -78,28 +65,6 @@ function getInfo(sheetOpen) {
     });
 }
 
-function sendPing() {
-  return request("/api/echo", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json; charset=UTF-8",
-      "X-APP": String(Math.random()),
-    },
-    body: JSON.stringify({ random: Math.random() }),
-  });
-}
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function setText(node, text) {
-  if (node.textContent !== text) node.textContent = text;
-}
-
 // A canvas keeps its previous fill when it is given something that is not a color.
 function isColor(value) {
   pixel.fillStyle = "#000001";
@@ -111,8 +76,12 @@ function isColor(value) {
 }
 
 // Text turns dark on colors with a luminance above 0.21, where dark ink has the higher contrast.
+// The color is held while the map is open, so a rollout does not flash behind it.
 let painted = "";
+let latestColor = "";
 function paint(color) {
+  latestColor = color;
+  if (root.dataset.view === "map") return;
   if (color === painted || !isColor(color)) return;
   painted = color;
   pixel.fillStyle = "#fff";
@@ -199,7 +168,6 @@ function sync(parent, items, create, update) {
   for (const node of nodes.values()) node.remove();
 }
 
-const still = matchMedia("(prefers-reduced-motion: reduce)");
 still.addEventListener("change", () => tank.replaceChildren());
 function bubble(count) {
   const fish = logo.getBoundingClientRect();
@@ -207,7 +175,7 @@ function bubble(count) {
     !fish.height ||
     fish.bottom < 0 ||
     fish.top > innerHeight ||
-    root.dataset.view === "details";
+    root.dataset.view;
   if (
     still.matches ||
     document.hidden ||
@@ -374,30 +342,45 @@ function anchorSheet() {
   }
 }
 
-// Opening empties the sheet and polls /api/pod right away, so it never shows one pod's
+// Shows the details sheet, the traffic map or, with no name, the poster. Opening the
+// details empties them and polls /api/pod right away, so they never show one pod's
 // name over another pod's environment.
-function showSheet(open) {
+function showView(name) {
+  const was = root.dataset.view;
+  if (name === was) return;
   anchorSheet();
-  if (open) clearSheet();
-  root.dataset.view = open ? "details" : "";
-  flip.setAttribute("aria-expanded", String(open));
-  stage.inert = open;
-  share.inert = open;
-  details.inert = !open;
-  if (open) {
-    sheet.focus({ preventScroll: true });
-    poll();
-  } else if (details.contains(document.activeElement)) {
-    flip.focus();
+  if (name === "details") clearSheet();
+  if (name) root.dataset.view = name;
+  else delete root.dataset.view;
+  for (const button of flips)
+    button.setAttribute("aria-expanded", String(button.dataset.opens === name));
+  stage.inert = Boolean(name);
+  if (name) tank.replaceChildren();
+  share.inert = Boolean(name);
+  details.inert = name !== "details";
+  map.inert = name !== "map";
+  if (name === "map") openTraffic();
+  else closeTraffic();
+  if (was === "map") paint(latestColor);
+  if (name) {
+    (name === "map" ? map : sheet).focus({ preventScroll: true });
+    if (name === "details") poll();
+  } else if (
+    details.contains(document.activeElement) ||
+    map.contains(document.activeElement)
+  ) {
+    $(`.flip[data-opens="${was}"]`).focus();
   }
 }
 
-flip.addEventListener("click", () =>
-  showSheet(root.dataset.view !== "details"),
-);
+for (const button of flips)
+  button.addEventListener("click", () =>
+    showView(
+      root.dataset.view === button.dataset.opens ? "" : button.dataset.opens,
+    ),
+  );
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && root.dataset.view === "details")
-    showSheet(false);
+  if (event.key === "Escape" && root.dataset.view) showView("");
 });
 
 const seen = [];
@@ -511,7 +494,7 @@ ping.addEventListener("click", () => {
   pingFill("100%", 0);
   void ping.offsetWidth;
   pingFill("12%", PING_MIN_MS);
-  sendPing().then(
+  pingEcho().then(
     () => pinged(true, seq, started),
     (err) => {
       console.log("Request failed", err);
