@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/spiffe/go-spiffe/v2/spiffeid"
 	"github.com/spiffe/go-spiffe/v2/svid/x509svid"
@@ -103,7 +104,7 @@ func (s *Server) serveSPIFFE(srv *http.Server) {
 	// The client config reads the SVID and the bundle from the source on
 	// every handshake, so rotation applies to backend calls too.
 	if st.backendMTLS {
-		transport := newHTTPTransport()
+		transport := newBackendTransport(newBackendDialer(s.config.HTTPClientDialTimeout))
 		transport.TLSClientConfig = st.source.ClientTLSConfig(st.backendIDs)
 		st.mu.Lock()
 		if !st.closed {
@@ -182,16 +183,29 @@ func (s *Server) closeSPIFFE() error {
 	return st.source.Close()
 }
 
-// newHTTPTransport clones the default transport, or builds one with the
-// same proxy and HTTP/2 settings when http.DefaultTransport was replaced.
-func newHTTPTransport() *http.Transport {
-	if t, ok := http.DefaultTransport.(*http.Transport); ok {
-		return t.Clone()
+// newBackendDialer returns the dialer of the backend calls. The DNS lookup
+// and connect fail after timeout, so a backend that drops the connects is
+// reported as failed instead of holding up the response. A timeout of 0
+// leaves it to the OS.
+func newBackendDialer(timeout time.Duration) *net.Dialer {
+	return &net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}
+}
+
+// newBackendTransport clones the default transport, or builds one with the
+// same proxy and HTTP/2 settings when http.DefaultTransport was replaced,
+// and connects with dialer.
+func newBackendTransport(dialer *net.Dialer) *http.Transport {
+	t, ok := http.DefaultTransport.(*http.Transport)
+	if ok {
+		t = t.Clone()
+	} else {
+		t = &http.Transport{
+			Proxy:             http.ProxyFromEnvironment,
+			ForceAttemptHTTP2: true,
+		}
 	}
-	return &http.Transport{
-		Proxy:             http.ProxyFromEnvironment,
-		ForceAttemptHTTP2: true,
-	}
+	t.DialContext = dialer.DialContext
+	return t
 }
 
 // backendClient returns the client for a backend call. With

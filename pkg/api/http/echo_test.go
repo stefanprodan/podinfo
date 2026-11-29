@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -370,6 +371,68 @@ func TestEchoHandler_BackendUnreachable(t *testing.T) {
 		t.Errorf("got %+v, want a refused connection without status", b)
 	}
 	assertDuration(t, b.Duration)
+}
+
+func TestEchoHandler_BackendDropsConnects(t *testing.T) {
+	_, alive := newEchoServer(t, "alive", nil)
+	_, dropped := newEchoServer(t, "dropped", nil)
+	droppedAddr := strings.TrimSuffix(strings.TrimPrefix(dropped, "http://"), "/echo")
+
+	// The connects to dropped never complete, like those to a Service
+	// without endpoints whose packets are dropped.
+	dialer := newBackendDialer(200 * time.Millisecond)
+	dialer.ControlContext = func(ctx context.Context, _, address string, _ syscall.RawConn) error {
+		if address == droppedAddr {
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		return nil
+	}
+	srv := NewMockServer()
+	srv.backend = newBackendClient(newBackendTransport(dialer))
+	srv.config.BackendURL = []string{dropped, alive}
+
+	res := postEcho(t, srv)
+	b := res.Backends[0]
+	took, err := time.ParseDuration(b.Duration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Status != 0 || !strings.Contains(b.Error, "dial tcp "+droppedAddr) || took < 200*time.Millisecond || took > time.Second {
+		t.Errorf("got %+v, want a connect that times out after 200ms", b)
+	}
+	if b := res.Backends[1]; b.Status != http.StatusAccepted || b.Hostname != "alive" || b.Error != "" {
+		t.Errorf("got %+v, want a 202 from the backend that accepts the connects", b)
+	}
+}
+
+func TestNewServer_BackendDialTimeout(t *testing.T) {
+	_, backend := newEchoServer(t, "backend", nil)
+	cases := []struct {
+		name    string
+		timeout time.Duration
+		err     string
+	}{
+		{name: "expired", timeout: time.Nanosecond, err: "i/o timeout"},
+		{name: "disabled", timeout: 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			srv, err := NewServer(&Config{HTTPClientTimeout: 5 * time.Second, HTTPClientDialTimeout: c.timeout}, zap.NewNop())
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv.config.BackendURL = []string{backend}
+
+			b := postEcho(t, srv).Backends[0]
+			if c.err == "" && (b.Status != http.StatusAccepted || b.Error != "") {
+				t.Errorf("got %+v, want a 202 from backend", b)
+			}
+			if c.err != "" && !strings.Contains(b.Error, c.err) {
+				t.Errorf("got %+v, want error %q", b, c.err)
+			}
+		})
+	}
 }
 
 func TestEchoHandler_Hostname(t *testing.T) {

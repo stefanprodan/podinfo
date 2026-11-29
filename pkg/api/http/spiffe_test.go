@@ -254,6 +254,27 @@ func TestSPIFFEBackendMTLS(t *testing.T) {
 	})
 }
 
+func TestSPIFFEBackendDialTimeout(t *testing.T) {
+	ca := spiffetest.NewCA(t)
+	backendURL := startSPIFFEBackend(t, ca, clientID.String())
+	socket := spiffetest.SocketPath(t)
+	spiffetest.StartWorkloadAPI(t, socket, ca, ca.NewSVID(t, clientID))
+	frontend := newSPIFFEServerWithConfig(t, socket, func(c *Config) {
+		c.SPIFFEBackendMTLS = true
+		c.HTTPClientDialTimeout = time.Nanosecond
+		c.BackendURL = []string{backendURL}
+	})
+	startSPIFFEServer(t, frontend)
+	waitFor(t, "frontend SVID", func() bool {
+		_, err := frontend.backendClient(backendURL)
+		return err == nil
+	})
+
+	if got := postEcho(t, frontend).Backends[0]; !strings.Contains(got.Error, "i/o timeout") {
+		t.Fatalf("expected the mTLS connect to time out, got: %+v", got)
+	}
+}
+
 func TestSPIFFEBackendTransport(t *testing.T) {
 	srv := newSPIFFEServerWithConfig(t, spiffetest.SocketPath(t), func(c *Config) {
 		c.SPIFFEBackendMTLS = true

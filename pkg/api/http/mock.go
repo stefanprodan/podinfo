@@ -4,7 +4,6 @@
 package http
 
 import (
-	"net/http"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -28,6 +27,7 @@ func NewMockServer() *Server {
 		ConfigPath:            "/config",
 		DataPath:              "/data",
 		HTTPClientTimeout:     30 * time.Second,
+		HTTPClientDialTimeout: 2 * time.Second,
 		UIColor:               "blue",
 		UIMessage:             "Greetings",
 		Hostname:              "localhost",
@@ -54,7 +54,7 @@ func NewMockServer() *Server {
 		ui:      page,
 		swagger: swagger,
 		store:   store.New(config.DataPath, telemetry.Tracer()),
-		backend: newBackendClient(http.DefaultTransport),
+		backend: newBackendClient(newBackendTransport(newBackendDialer(config.HTTPClientDialTimeout))),
 		tokens:  token.NewService(token.DemoKey()),
 
 		metrics: newPrometheusMiddleware(reg, reg),

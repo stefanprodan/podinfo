@@ -249,10 +249,12 @@ func (s *Server) dialBackend(backend string) (*grpc.ClientConn, error) {
 }
 
 // backendConnectParams caps the reconnect backoff at 5s instead of the
-// default 2m, so calls recover soon after a backend comes back.
+// default 2m, so calls recover soon after a backend comes back, and gives the
+// first connects 2s instead of 20s, so the calls queued while connecting
+// fail fast when a backend drops the connects.
 var backendConnectParams = grpc.ConnectParams{
 	Backoff:           backoff.Config{BaseDelay: time.Second, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 5 * time.Second},
-	MinConnectTimeout: 5 * time.Second,
+	MinConnectTimeout: 2 * time.Second,
 }
 
 // backendCredentials returns the transport credentials for a backend URL

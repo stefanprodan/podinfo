@@ -47,6 +47,7 @@ var (
 // the command flags they are read from.
 type Config struct {
 	HTTPClientTimeout     time.Duration `mapstructure:"http-client-timeout"`
+	HTTPClientDialTimeout time.Duration `mapstructure:"http-client-dial-timeout"`
 	HTTPServerTimeout     time.Duration `mapstructure:"http-server-timeout"`
 	ServerShutdownTimeout time.Duration `mapstructure:"server-shutdown-timeout"`
 	BackendURL            []string      `mapstructure:"backend-url"`
@@ -145,7 +146,7 @@ func NewServer(config *Config, logger *zap.Logger) (*Server, error) {
 		ui:      page,
 		swagger: swagger,
 		store:   store.New(config.DataPath, telemetry.Tracer()),
-		backend: newBackendClient(http.DefaultTransport),
+		backend: newBackendClient(newBackendTransport(newBackendDialer(config.HTTPClientDialTimeout))),
 		tokens:  token.NewService(token.DemoKey()),
 
 		metrics: defaultPrometheusMiddleware(),
