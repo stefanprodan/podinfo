@@ -79,6 +79,18 @@ UI loads at once and shows the API being slow or failing, and Kubernetes keeps t
 `Aborted` with the message `random error`. Fault injection is checked first, and a gRPC call stops waiting when its
 deadline passes.
 
+## Server timing
+
+The HTTP API responses, errors included, have a `Server-Timing: app;dur=<ms>` header
+([W3C Server Timing](https://www.w3.org/TR/server-timing/)): the milliseconds, with one decimal, from the request
+reaching the API handlers to the response headers being written. It includes reading the request body, `--random-delay`, the faults and, on the echo
+endpoints, the wait on the backends; `/chunked` reports the time until its headers. A client that subtracts it from the
+round trip it measured gets the time spent outside the pod, as the [traffic map](web-ui.md#traffic-map) does for `/api/echo`.
+
+The header is not set on what the faults skip (the web UI, the Swagger UI with `/swagger.json`, the probes, metrics,
+pprof, the `/readyz/*` and `/fault_injection/*` endpoints), on `/ws/echo`, on the `404` and `405` of paths and methods
+podinfo does not serve, nor on gRPC.
+
 ## Echo call graph
 
 Podinfo instances chained with `--backend-url` or `--grpc-backend-url` answer an echo request with the graph
@@ -135,7 +147,8 @@ Over gRPC the first calls wait up to 2s, then the calls fail at once while the c
 `--http-client-timeout` and `--grpc-client-timeout` limit the whole call, `2m` by default.
 
 The echo responses have an `X-Hostname` header and `x-hostname` gRPC metadata, also on their errors, the errors of
-`--random-error` and of fault injection. Calls to the backends carry the depth of the call in the `X-Echo-Depth` header and
+`--random-error` and of fault injection. The HTTP answers, `200` and `202`, also have `X-Color`
+with the `--ui-color` value. Calls to the backends carry the depth of the call in the `X-Echo-Depth` header and
 `x-echo-depth` gRPC metadata, from `1` for the backends of the first service. A service at depth `10` does not
 call its backends and reports them with the error `max echo depth of 10 exceeded`, so a cycle returns ten levels
 of answers and stops.

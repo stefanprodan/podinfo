@@ -608,7 +608,8 @@ body {
   opacity: 0.8;
 }
 
-.latency {
+.latency,
+.network {
   fill: var(--soft);
   font-size: 13px;
   font-weight: 600;
@@ -616,12 +617,18 @@ body {
   transition: opacity 0.4s;
 }
 
+/* The time the browser's call spent outside the pod, under its round trip. */
+.network {
+  font-size: 12px;
+}
+
 .call.failed .latency {
   fill: var(--ink);
 }
 
 /* A call shows its previous time, dimmed, until its response is back. */
-.call.waiting .latency {
+.call.waiting .latency,
+.call.waiting .network {
   opacity: 0.7;
 }
 
