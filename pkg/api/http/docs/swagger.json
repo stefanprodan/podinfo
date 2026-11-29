@@ -799,7 +799,7 @@
         },
         "/fault_injection/enable": {
             "post": {
-                "description": "makes the server respond with HTTP 500 and a JSON body on all endpoints except the probes, the metrics, pprof and the fault injection ones",
+                "description": "makes the server respond with HTTP 500 and a JSON body on all endpoints except the probes, the metrics, pprof, the fault injection ones, the web UI and the Swagger UI",
                 "produces": [
                     "application/json"
                 ],

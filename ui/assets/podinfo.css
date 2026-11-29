@@ -139,10 +139,21 @@ body {
 }
 
 .greeting {
+  grid-area: 1 / 1;
   margin: 0;
   overflow-wrap: anywhere;
   font-size: clamp(1.1rem, 2vw, 1.6rem);
   font-weight: 500;
+  transition: opacity 0.3s 0.25s;
+}
+
+/* While the map is open its heading takes the place of the greeting. */
+[data-view="map"] .greeting {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    visibility 0s 0.25s;
 }
 
 .build {
@@ -153,12 +164,16 @@ body {
   white-space: nowrap;
 }
 
-/* The stage and the rollout bar, with the spec sheet laid over both so nothing moves when it opens. */
+/* The stage and the rollout bar, with the spec sheet laid over both so nothing moves when it opens.
+   The open map stretches the deck over the greeting, and gives it back once the map has faded out,
+   or at once for the spec sheet, which rises in the deck. */
 .deck {
+  grid-area: 2 / 1;
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  transition: grid-row 0s 0.25s allow-discrete;
 }
 
 .stage {
@@ -416,7 +431,7 @@ body {
 /* The traffic map covers the deck. traffic.js draws it into .currents. */
 .map {
   position: absolute;
-  inset: clamp(12px, 3vh, 32px) 0 0;
+  inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   visibility: hidden;
@@ -447,7 +462,7 @@ body {
 
 .map-head h2 {
   margin: 0;
-  font-size: clamp(1.1rem, 2vw, 1.4rem);
+  font-size: clamp(1.1rem, 2vw, 1.6rem);
   font-weight: 600;
 }
 
@@ -460,6 +475,20 @@ body {
 
 .map-sum .bad {
   color: var(--fail);
+}
+
+/* The app and version the greeting shows, at the end of the title row. It takes only the room left,
+   cut short rather than wrapped, so it never changes the height of the map. */
+.map-build {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.9rem;
+  color: var(--soft);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A graph taller than the map scrolls inside it. The gutter is reserved, so the
@@ -513,7 +542,12 @@ body {
   height: 100dvh;
 }
 
+[data-view] .deck {
+  transition-delay: 0s;
+}
+
 [data-view="map"] .deck {
+  grid-row: 1 / 3;
   min-height: 0;
   overflow: hidden;
 }
@@ -528,6 +562,11 @@ body {
 
 .map[data-down] .currents svg > g {
   opacity: 0.35;
+}
+
+/* The sketch drawn before the first answer guesses the pod that served the page. */
+.map[data-sketch] .hop.pod {
+  opacity: 0.5;
 }
 
 /* A new hop fades in when the trip reaches it, one that is gone fades out. */
@@ -692,6 +731,21 @@ body {
 .packet.bad {
   fill: var(--fail);
   filter: drop-shadow(0 0 6px var(--fail));
+}
+
+/* A packet parked on the browser's call while the map waits for the answer. */
+.packet.parked {
+  animation: park 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes park {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.4;
+  }
 }
 
 .burst {
@@ -1052,6 +1106,12 @@ body {
 
   .currents {
     margin-top: 12px;
+  }
+
+  /* A list redraws only for a new width, so the build may take a line of its own. */
+  .map-build {
+    flex-basis: 100%;
+    text-align: left;
   }
 }
 

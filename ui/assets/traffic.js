@@ -3,11 +3,17 @@
 
 // The traffic map draws the call graph of /api/echo: this browser, the pod that
 // answered and every backend below it. Every echo sends a packet along each call.
+// While an echo is on its way the map shows that it waits, and before the first
+// answer it sketches this browser and the pod that served the page.
 
-import { $, el, request, setText, still } from "./helpers.js";
+import { $, el, request, setText, still, TIMEOUT_MS } from "./helpers.js";
 
 const ECHO_POLL_MS = 10000;
-const ECHO_TIMEOUT_MS = 5000;
+// An echo in flight for WAIT_NOTE_MS shows that the map waits, updated every
+// WAIT_TICK_MS, or every WAIT_STILL_TICK_MS with reduced motion.
+const WAIT_NOTE_MS = 1000;
+const WAIT_TICK_MS = 100;
+const WAIT_STILL_TICK_MS = 1000;
 // Packets cross a call in CROSSING_MS, or in SLOW_CROSSING_MS when its own
 // latency reaches SLOW_MS. A trip longer than TRIP_MS is sped up as a whole.
 // A call answered with an error turns back after TURN_MS.
@@ -47,6 +53,9 @@ const DOT = { out: 4.5, back: 3.5, burst: 3 };
 // pixels short of its hop in a list, where siblings share a stem.
 const BURST_AT = 0.6;
 const BURST_BEFORE = 30;
+// A packet waiting for the answer parks PARK_PAST pixels past the middle of
+// the browser's call, clear of its time, and short of the pod's halo.
+const PARK_PAST = 36;
 // Wide hops sit LIFT above the middle of their row, which centres them with
 // their labels. Labels start NAME_GAP under a hop or LABEL_GAP beside it, LINE
 // apart. Times ride TIME_DY above their curves.
@@ -183,7 +192,7 @@ function postEcho() {
       },
       body: JSON.stringify({ random: Math.random() }),
     },
-    ECHO_TIMEOUT_MS,
+    TIMEOUT_MS,
   )
     .then((res) => {
       const rtt = performance.now() - started;
@@ -563,7 +572,8 @@ function placeHop(d, x, y) {
   d.g.setAttribute("transform", `translate(${x} ${y})`);
 }
 
-// Routes each call between the current places of its caller and its hop.
+// Routes each call between the current places of its caller and its hop. A
+// packet handed from the wait to the trip moves with the browser's call.
 function routeCalls() {
   for (const d of drawing.values()) {
     if (!d.call) continue;
@@ -573,6 +583,7 @@ function routeCalls() {
     if (!layout.wide)
       setAttrs(d.latency, { x: layout.right - EDGE, y: d.y - EDGE });
   }
+  if (handed) placeOnCall(handed.dot, handed.at);
 }
 
 // Redraws the map for a graph with different hops. Hops that stay glide to
@@ -774,7 +785,8 @@ function canAnimate() {
 // Schedules the packets of a trip. A request leaves when the one above it
 // arrives, a response once every call below has answered. A call with no
 // answer bursts on the way. Calls keep their previous time, dimmed, until
-// their packets land.
+// their packets land. A packet handed from the wait carries the request on
+// from where it was parked, in the share of the crossing left.
 let packets = [];
 let tripFrame = 0;
 let landed = null;
@@ -789,8 +801,19 @@ function startTrip(graph) {
         done = Math.max(done, at + dur);
         continue;
       }
-      packets.push({ d, at, dur, from: 0, to: 1, arrive: true });
-      const back = c.error ? at + dur + TURN_MS : visit(c, at + dur);
+      const carried = c.kind === "pod" ? takeHanded() : null;
+      const from = carried?.at || 0;
+      const out = dur * (1 - from);
+      packets.push({
+        d,
+        at,
+        dur: out,
+        from,
+        to: 1,
+        arrive: true,
+        dot: carried?.dot,
+      });
+      const back = c.error ? at + out + TURN_MS : visit(c, at + out);
       packets.push({ d, at: back, dur, from: 1, to: 0, bad: !!c.error });
       done = Math.max(done, back + dur);
     }
@@ -811,9 +834,9 @@ function moveTrip(now) {
   packets = packets.filter((p) => {
     const k = (now - p.at) / p.dur;
     if (k < 0) return true;
-    if (!p.dot) {
+    if (!p.length) {
       const back = p.from > p.to;
-      p.dot = svgEl(
+      p.dot ||= svgEl(
         "circle",
         {
           r: back ? DOT.back : DOT.out,
@@ -908,17 +931,20 @@ function busy() {
   return packets.length > 0 || gliding !== null;
 }
 
-// Draws an answer. The summary and the call list follow when the trip lands.
-// The first answer shows them at once, and an answer after a failed echo first
-// restores the last good ones.
+// Draws an answer, in place of the sketch if that is drawn. The summary and the
+// call list follow when the trip lands. The first answer shows them at once,
+// and an answer after a failed echo first restores the last good ones.
 let restore = null;
 function showGraph(answer, graph) {
   if (busy()) {
     held = () => showGraph(answer, graph);
     return;
   }
+  sketched = false;
+  delete map.dataset.sketch;
   const recovered = "down" in map.dataset;
   delete map.dataset.down;
+  failure = "";
   if (recovered && open) announce("Echo answered");
   const moving = canAnimate();
   const report = () => {
@@ -929,6 +955,7 @@ function showGraph(answer, graph) {
   const begin = () => {
     labelMap(graph, moving);
     if (!moving) {
+      dropHanded();
       report();
       return;
     }
@@ -947,7 +974,9 @@ function showGraph(answer, graph) {
   }
 }
 
-// Dims the map and reports the echo that failed at the given time.
+// Dims the map and reports the echo that failed at the given time. The report
+// is kept in failure until an answer.
+let failure = "";
 function graphFailed(err, at) {
   if (busy()) {
     held = () => graphFailed(err, at);
@@ -959,13 +988,14 @@ function graphFailed(err, at) {
   // A network error, a TypeError, has no detail worth showing.
   const why =
     err.name === "AbortError"
-      ? `: timed out after ${ECHO_TIMEOUT_MS / 1000} s`
+      ? `: timed out after ${TIMEOUT_MS / 1000} s`
       : err.status
         ? `: HTTP ${err.status}`
         : err.name === "TypeError"
           ? ""
           : ": unexpected response";
-  summary.textContent = `Echo failed at ${time}${why}, retrying`;
+  failure = `Echo failed at ${time}${why}`;
+  summary.textContent = `${failure}, retrying`;
   if (first && open) announce("Echo failed, retrying");
 }
 
@@ -976,7 +1006,7 @@ function describeMap(graph, rtt) {
   const trip = `${millis(rtt)} round trip`;
   if (calls) {
     summary.replaceChildren(
-      `${calls} call${calls > 1 ? "s" : ""}, `,
+      `${calls} hop${calls > 1 ? "s" : ""}, `,
       failed ? el("span", "bad", String(failed)) : "0",
       ` failed, ${trip}`,
     );
@@ -1044,21 +1074,31 @@ function announce(text) {
 
 // Pings and polls share one sequence, and a response older than the last one
 // kept is dropped. While the map is closed the latest is kept for openTraffic.
+// pending holds the send time of each echo in flight, by sequence. Keeping a
+// response ends the wait for it, handing a parked packet to the trip of an
+// answer, and one that came within WAIT_NOTE_MS lets the next wait be
+// announced again.
 let echoSent = 0;
 let echoKept = 0;
 let latest = null;
 let inFlight = null;
+const pending = new Map();
 function echo() {
   const seq = ++echoSent;
-  const keep = (show) => {
+  const sent = performance.now();
+  pending.set(seq, sent);
+  const keep = (show, answered) => {
     if (seq <= echoKept) return;
     echoKept = seq;
+    if (performance.now() - sent < WAIT_NOTE_MS) waitAnnounced = false;
     latest = { show, at: performance.now(), shown: open };
+    stopWait(answered && canAnimate());
     if (open) show();
+    startWait();
   };
   const run = postEcho().then(
     ({ answer, graph }) => {
-      keep(() => showGraph(answer, graph));
+      keep(() => showGraph(answer, graph), true);
       return answer;
     },
     (err) => {
@@ -1068,12 +1108,128 @@ function echo() {
     },
   );
   inFlight = run;
+  if (!waitTimer) startWait();
   run
     .finally(() => {
+      pending.delete(seq);
       if (inFlight === run) inFlight = null;
     })
     .catch(() => {});
   return run;
+}
+
+// The send time of the oldest echo in flight that is newer than the last one
+// kept, or undefined when the map waits for none.
+function waitingSince() {
+  for (const [seq, at] of pending) if (seq > echoKept) return at;
+}
+
+// While the map waits for an answer, a packet is parked on the browser's call,
+// at a share of its length, and the summary counts the time waited. A redraw
+// or a trip that overwrites them is repaired on the next tick. The wait is
+// announced no sooner than WAIT_NOTE_MS after the map opens, so it does not
+// cut off the announcement of the map taking focus.
+let waitTimer = 0;
+let parked = null;
+let parkedAt = 0;
+let handed = null;
+let waitShown = false;
+let waitAnnounced = false;
+let openedAt = 0;
+
+// Ticks the waiting state while the map is open, the page visible and an echo
+// in flight. Restarting it picks up a change of reduced motion.
+function startWait() {
+  clearInterval(waitTimer);
+  waitTimer = 0;
+  if (!open || document.hidden || waitingSince() === undefined) return;
+  waitTimer = setInterval(
+    showWait,
+    still.matches ? WAIT_STILL_TICK_MS : WAIT_TICK_MS,
+  );
+  showWait();
+}
+
+// Parks the packet at once on the sketch, else once the echo is WAIT_NOTE_MS
+// in flight, when the summary starts counting. The wait is announced once,
+// and again only after an echo that answered sooner.
+function showWait() {
+  const ms = performance.now() - waitingSince();
+  if (ms < WAIT_NOTE_MS && !sketched) return;
+  const d = drawing.get("client/pod");
+  if (parked?.parentNode !== layers.packets)
+    parked = svgEl(
+      "circle",
+      { r: DOT.out, class: "packet parked" },
+      layers.packets,
+    );
+  const length = d.glow.getTotalLength();
+  parkedAt =
+    Math.min(length / 2 + PARK_PAST, length - RADIUS.pod - HALO - 2 * DOT.out) /
+    length;
+  placeOnCall(parked, parkedAt);
+  if (ms < WAIT_NOTE_MS) return;
+  const waited = still.matches
+    ? `${Math.floor(ms / 1000)} s`
+    : `${(ms / 1000).toFixed(1)} s`;
+  setText(
+    summary,
+    failure
+      ? `${failure}, retrying for ${waited}`
+      : `Waiting for the answer, ${waited}`,
+  );
+  waitShown = true;
+  if (waitAnnounced || performance.now() - openedAt < WAIT_NOTE_MS) return;
+  waitAnnounced = true;
+  announce("Waiting for the answer");
+}
+
+// Places a packet at a share of the browser's call and lights the call.
+function placeOnCall(dot, at) {
+  const { glow } = drawing.get("client/pod");
+  const pt = glow.getPointAtLength(glow.getTotalLength() * at);
+  setAttrs(dot, { cx: pt.x, cy: pt.y });
+  glow.classList.add("lit");
+}
+
+// Stops the ticker and puts back the summary the wait replaced: the failure,
+// else the last answer's. Before the first answer the waiting text stays until
+// the answer replaces it, so the map keeps its size. The parked packet is
+// handed to the next trip when carry is set, else removed.
+function stopWait(carry) {
+  clearInterval(waitTimer);
+  waitTimer = 0;
+  dropHanded();
+  if (parked && carry) handed = { dot: parked, at: parkedAt };
+  else if (parked) unpark(parked);
+  parked = null;
+  if (!waitShown) return;
+  waitShown = false;
+  if (failure) summary.textContent = `${failure}, retrying`;
+  else if (restore) restore();
+}
+
+// Removes a parked packet. The browser's call stays lit while a trip's packet
+// crosses it.
+function unpark(dot) {
+  dot.remove();
+  const d = drawing.get("client/pod");
+  if (d && !packets.some((p) => p.dot && p.d === d))
+    d.glow.classList.remove("lit");
+}
+
+// The packet handed to the trip, if a redraw has not removed it since.
+function takeHanded() {
+  const carried = handed;
+  handed = null;
+  if (carried?.dot.parentNode !== layers.packets) return null;
+  carried.dot.classList.remove("parked");
+  return carried;
+}
+
+function dropHanded() {
+  if (handed) unpark(handed.dot);
+  handed = null;
 }
 
 // Echoes every ECHO_POLL_MS while the map is open and the page visible. An
@@ -1111,24 +1267,53 @@ function stopMotion() {
   cancelTrip();
 }
 
-// Stops polling, lands any motion and applies the held answer.
+// Stops polling and the waiting state, lands any motion and applies the held
+// answer.
 function pause() {
   clearTimeout(echoTimer);
   echoLoop++;
+  stopWait();
   stopMotion();
   applyHeld();
 }
 
 // Opens the map and resumes polling. Draws the latest echo if it arrived while
-// the map was closed.
-export function openTraffic() {
+// the map was closed. With nothing drawn, sketches this browser and the pod
+// hostname, the one that served the page, until the first answer.
+export function openTraffic(hostname) {
   if (open) return;
   open = true;
+  openedAt = performance.now();
   if (latest && !latest.shown) {
     latest.shown = true;
     latest.show();
   }
+  if (!drawn) sketchMap(hostname);
   resume();
+  startWait();
+}
+
+// The sketch is drawn like any graph, its pod dimmed as a guess.
+let sketched = false;
+function sketchMap(hostname) {
+  const graph = callGraph({ hostname, backends: [] });
+  drawMap(graph);
+  labelMap(graph, false);
+  sketched = true;
+  map.dataset.sketch = "";
+}
+
+// Sends one echo when the page loads, without showing it, so the map opens on
+// a graph. A hidden page sends it once it is shown. A no-op after any echo.
+export function prefillTraffic() {
+  if (echoSent) return;
+  if (document.hidden) {
+    document.addEventListener("visibilitychange", prefillTraffic, {
+      once: true,
+    });
+    return;
+  }
+  echo().catch((err) => console.log("Request failed", err));
 }
 
 // Closes the map and stops polling.
@@ -1144,12 +1329,16 @@ export function pingEcho() {
   return echo();
 }
 
-// Polling pauses while the page is hidden, as each echo fans out to every
-// backend.
+// Polling and the waiting state pause while the page is hidden, as each echo
+// fans out to every backend.
 document.addEventListener("visibilitychange", () => {
   if (!open) return;
-  if (document.hidden) pause();
-  else resume();
+  if (document.hidden) {
+    pause();
+    return;
+  }
+  resume();
+  startWait();
 });
 
 // A new map size redraws it, landing any motion. A list that only changed
@@ -1169,8 +1358,10 @@ new ResizeObserver(() => {
   applyHeld();
 }).observe(currents);
 
-// Turning on reduced motion lands any motion.
+// Turning on reduced motion lands any motion. The waiting state ticks at the
+// rate of the new setting.
 still.addEventListener("change", () => {
+  if (waitTimer) startWait();
   if (!still.matches) return;
   stopMotion();
   applyHeld();

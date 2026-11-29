@@ -11,10 +11,25 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 
+	"github.com/stefanprodan/podinfo/pkg/version"
 	"github.com/stefanprodan/podinfo/ui"
 )
+
+// browserUserAgent matches the User-Agent of the clients that / serves the web
+// UI to; other clients get the runtime information.
+const browserUserAgent = "^Mozilla.*"
+
+var browserRegexp = regexp.MustCompile(browserUserAgent)
+
+// servesUI reports whether / answers the request with the web UI page. Like
+// the route, it matches any of the User-Agent values.
+func servesUI(r *http.Request) bool {
+	return r.Method == http.MethodGet && slices.ContainsFunc(r.Header.Values("User-Agent"), browserRegexp.MatchString)
+}
 
 type uiPage struct {
 	tmpl   *template.Template
@@ -70,14 +85,26 @@ func contentSecurityPolicy(logo string) string {
 // @Success 200 {string} string "HTML page"
 // @Failure 500 {string} string "rendering the page failed"
 func (s *Server) indexHandler(w http.ResponseWriter, _ *http.Request) {
+	// The page shows what /api/info returns before its first answer: the
+	// revision cut to seven characters as podinfo.js does.
+	revision := version.REVISION
+	if revision == "" {
+		revision = "unknown"
+	}
 	data := struct {
-		Title  string
-		Logo   string
-		Prefix string
+		Title    string
+		Logo     string
+		Prefix   string
+		Message  string
+		Version  string
+		Revision string
 	}{
-		Title:  s.config.Hostname,
-		Logo:   s.config.UILogo,
-		Prefix: strings.TrimSuffix(s.config.Prefix, "/"),
+		Title:    s.config.Hostname,
+		Logo:     s.config.UILogo,
+		Prefix:   strings.TrimSuffix(s.config.Prefix, "/"),
+		Message:  s.config.UIMessage,
+		Version:  version.VERSION,
+		Revision: revision[:min(7, len(revision))],
 	}
 
 	if s.ui.csp != "" {

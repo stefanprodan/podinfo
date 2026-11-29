@@ -5,12 +5,15 @@ The UI is plain HTML, CSS and JavaScript embedded in the binary, and makes no re
 
 ![podinfo-ui](https://raw.githubusercontent.com/stefanprodan/podinfo/gh-pages/screens/podinfo-ui-v7.png)
 
-The page polls the API every two seconds and shows the version and the pod that answered.
-The bar shows each version's share of the last 30 responses, so a canary or blue/green rollout
-is visible as it happens. When the API stops answering, the page says since when, dims the
-stale data and recovers on its own.
+The page polls the API two seconds after each answer and shows the version and the pod that answered;
+the pod that served the page is shown until the first answer. The bar shows each version's share of the
+last 30 responses, so a canary or blue/green rollout is visible as it happens. When the API gives no
+answer within ten seconds, the page says since when, dims the stale data and recovers on its own.
+The page and its assets are exempt from the [faults](api.md#faults), so the UI loads even when the API is slow or failing.
 
 The Ping button posts to `/api/echo`, which forwards the call to the backends set with `--backend-url`.
+The page also posts one echo when it loads, to have the map ready; it reaches every backend and
+counts in their metrics and cache request counts.
 
 ## Spec sheet
 
@@ -26,8 +29,11 @@ and the backends chained below it with `--backend-url`. A pod without backends, 
 call graph, is drawn alone. The [microservices](microservices.md) example runs a graph of seven services to try it on.
 
 While the map is open, the page posts to `/api/echo` every ten seconds, and the Ping button adds an echo
-of its own. Polling pauses while the page is hidden. An echo fails after five seconds without an answer.
-The map then shows when the echo failed, dims the last graph and keeps retrying.
+of its own. Polling pauses while the page is hidden. An echo fails after ten seconds without an answer.
+The map then shows when the echo failed, dims the last graph and keeps retrying. When an echo takes
+more than a second, a packet waits on the browser's call and the map counts the time waited.
+Before the first answer it draws the browser and the pod that served the page, with the packet
+waiting at once.
 
 ![podinfo-ui-map](https://raw.githubusercontent.com/stefanprodan/podinfo/gh-pages/screens/podinfo-ui-v7-map.png)
 
