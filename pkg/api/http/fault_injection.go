@@ -20,7 +20,9 @@ var faultInjection atomic.Int32
 // faultInjectionExcluded reports whether the path bypasses fault injection,
 // --random-delay and --random-error. The probes, metrics, pprof and the
 // control endpoints, /readyz/* included, keep working, so Kubernetes does not
-// restart the pod while a circuit breaker detects the fault.
+// restart the pod while a circuit breaker detects the fault. The assets of the
+// web UI and the Swagger UI with its spec are static and keep loading, so the
+// UI can show the API failing.
 func faultInjectionExcluded(p string) bool {
 	switch {
 	case strings.HasPrefix(p, "/fault_injection"):
@@ -30,6 +32,10 @@ func faultInjectionExcluded(p string) bool {
 	case p == "/metrics":
 		return true
 	case strings.HasPrefix(p, "/debug/"):
+		return true
+	case strings.HasPrefix(p, "/ui/"):
+		return true
+	case p == "/swagger", p == "/swagger.json", strings.HasPrefix(p, "/swagger/"):
 		return true
 	}
 	return false
@@ -53,7 +59,9 @@ func faultInjectionMiddleware(next http.Handler) http.Handler {
 }
 
 // faultExcluded reports whether the request path, with the --prefix
-// stripped, is in the exclusion list of faultInjectionExcluded.
+// stripped, is in the exclusion list of faultInjectionExcluded, or whether the
+// request is for the web UI page that / serves to browsers. / for other
+// clients is the runtime information and stays subject to the faults.
 func (s *Server) faultExcluded(r *http.Request) bool {
 	p := r.URL.Path
 	if prefix := s.config.Prefix; prefix != "" && prefix != "/" {
@@ -64,11 +72,12 @@ func (s *Server) faultExcluded(r *http.Request) bool {
 			p = trimmed
 		}
 	}
-	return faultInjectionExcluded(p)
+	return faultInjectionExcluded(p) || (p == "/" && servesUI(r))
 }
 
-// faultInjectionMiddleware strips the --prefix from the path before checking
-// the exclusion list.
+// faultInjectionMiddleware answers with the injected fault unless faultExcluded
+// exempts the request: a path on the exclusion list, checked with the --prefix
+// stripped, or the web UI page that / serves to browsers.
 func (s *Server) faultInjectionMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if faultInjection.Load() == 1 && !s.faultExcluded(r) {
@@ -102,7 +111,7 @@ func (s *Server) FaultInjectionEnabled() bool {
 
 // EnableFaultInjection godoc
 // @Summary Enable fault injection
-// @Description makes the server respond with HTTP 500 and a JSON body on all endpoints except the probes, the metrics, pprof and the fault injection ones
+// @Description makes the server respond with HTTP 500 and a JSON body on all endpoints except the probes, the metrics, pprof, the fault injection ones, the web UI and the Swagger UI
 // @Tags Fault Injection
 // @Produce json
 // @Router /fault_injection/enable [post]

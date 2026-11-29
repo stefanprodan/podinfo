@@ -11,7 +11,7 @@
 * `GET /readyz` used by Kubernetes readiness probe
 * `POST /readyz/enable` signals the Kubernetes LB that this instance is ready to receive traffic
 * `POST /readyz/disable` signals the Kubernetes LB to stop sending requests to this instance
-* `POST /fault_injection/enable` makes this instance respond with HTTP 500 to all application endpoints and with gRPC `Internal` to all gRPC calls (probes, metrics, pprof, the `/readyz/*` and `/fault_injection/*` control endpoints, gRPC health checking and reflection stay healthy), for testing client-side circuit breakers and outlier detection against a single failing replica
+* `POST /fault_injection/enable` makes this instance respond with HTTP 500 to the HTTP API and with gRPC `Internal` to the gRPC API (see [faults](#faults) for what stays healthy), for testing client-side circuit breakers and outlier detection against a single failing replica
 * `POST /fault_injection/disable` restores normal responses
 * `GET /fault_injection/status` returns the current fault injection state (`enabled` or `disabled`)
 * `GET/POST/PUT /status/{code}` returns the status code
@@ -65,12 +65,19 @@ A valid one that lacks a required audience or claim gets `403` (gRPC `Permission
 The [JWT guide](jwt.md) covers the signing keys and their rotation, the validation rules, the tokens of another issuer
 (`--jwt-jwks-url`) and a setup with Istio.
 
+## Faults
+
+`--random-delay`, `--random-error` and runtime fault injection (`/fault_injection/enable`) apply to the API only:
+the HTTP endpoints listed above, `/` for clients that are not browsers included, and the gRPC services. They skip
+the web UI (the page browsers get at `/` and its `/ui/*` assets), the Swagger UI with `/swagger.json`, the probes,
+metrics, pprof, the `/readyz/*` and `/fault_injection/*` endpoints, and gRPC health checking and reflection, so the
+UI loads at once and shows the API being slow or failing, and Kubernetes keeps the pod running.
+
 `--random-delay` waits a random time from `--random-delay-min` up to, but not including, `--random-delay-max`, in
 `--random-delay-unit` (`s` or `ms`), 0 to 4 seconds by default; with equal min and max it waits exactly that long.
 `--random-error` fails one request in three with HTTP `500`, `400` or `409` and gRPC `Internal`, `InvalidArgument` or
-`Aborted` with the message `random error`. Both flags apply to the HTTP and the gRPC API. Fault injection is checked
-first, and a gRPC call stops waiting when its deadline passes. The probes, metrics, pprof, the `/readyz/*` and
-`/fault_injection/*` endpoints, gRPC health checking and reflection are exempt from all three faults.
+`Aborted` with the message `random error`. Fault injection is checked first, and a gRPC call stops waiting when its
+deadline passes.
 
 ## Echo call graph
 

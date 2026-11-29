@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stefanprodan/podinfo/pkg/version"
 	"github.com/stefanprodan/podinfo/ui"
 )
 
@@ -45,6 +46,7 @@ func TestIndexHandler(t *testing.T) {
 			srv := NewMockServer()
 			srv.config.Prefix = tt.prefix
 			srv.config.UILogo = "/logo.gif"
+			srv.config.UIMessage = "<b>hi</b> & bye"
 			srv.registerHandlers()
 
 			rr := serveIndex(t, srv, tt.target)
@@ -60,6 +62,11 @@ func TestIndexHandler(t *testing.T) {
 			body := rr.Body.String()
 			for _, want := range []string{
 				"<title>localhost</title>",
+				`class="message">&lt;b&gt;hi&lt;/b&gt; &amp; bye</span>`,
+				`class="version">` + version.VERSION + `</h1>`,
+				`class="revision">` + version.REVISION[:min(7, len(version.REVISION))] + `</span>`,
+				`class="hostname">localhost</b>`,
+				`class="map-version">` + version.VERSION + `</span>`,
 				`data-prefix="` + base + `"`,
 				`src="/logo.gif"`,
 				`href="` + base + `/ui/podinfo.css"`,
@@ -75,6 +82,24 @@ func TestIndexHandler(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestIndexRevision(t *testing.T) {
+	revision := version.REVISION
+	t.Cleanup(func() { version.REVISION = revision })
+
+	for set, want := range map[string]string{
+		"":                 "unknown",
+		"59437a333ca331d7": "59437a3",
+		"abc":              "abc",
+	} {
+		version.REVISION = set
+		srv := NewMockServer()
+		srv.registerHandlers()
+		if body := serveIndex(t, srv, "/").Body.String(); !strings.Contains(body, `class="revision">`+want+`</span>`) {
+			t.Errorf("REVISION %q: body does not contain revision %q", set, want)
+		}
 	}
 }
 

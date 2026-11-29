@@ -6,6 +6,8 @@
 export const prefix = document.body.dataset.prefix;
 export const $ = (selector) => document.querySelector(selector);
 export const still = matchMedia("(prefers-reduced-motion: reduce)");
+// Requests to the API give up after TIMEOUT_MS.
+export const TIMEOUT_MS = 10000;
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);

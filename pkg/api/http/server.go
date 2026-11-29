@@ -200,10 +200,10 @@ func (s *Server) registerHandlers() {
 
 	s.router.Handle(s.prefixedPath("/metrics"), s.metrics.metricsHandler())
 	s.router.PathPrefix(s.prefixedPath("/debug/pprof/")).Handler(pprofHandler())
-	s.router.HandleFunc(rootPath, s.indexHandler).HeadersRegexp("User-Agent", "^Mozilla.*").Methods("GET")
+	s.router.HandleFunc(rootPath, s.indexHandler).HeadersRegexp("User-Agent", browserUserAgent).Methods("GET")
 	s.router.HandleFunc(rootPath, s.infoHandler).Methods("GET")
 	if rootPath != "/" {
-		s.router.HandleFunc(rootPath+"/", s.indexHandler).HeadersRegexp("User-Agent", "^Mozilla.*").Methods("GET")
+		s.router.HandleFunc(rootPath+"/", s.indexHandler).HeadersRegexp("User-Agent", browserUserAgent).Methods("GET")
 		s.router.HandleFunc(rootPath+"/", s.infoHandler).Methods("GET")
 	}
 	s.router.PathPrefix(s.prefixedPath("/ui/")).Handler(http.StripPrefix(s.prefixedPath("/ui"), http.FileServerFS(s.ui.assets))).Methods("GET", "HEAD")

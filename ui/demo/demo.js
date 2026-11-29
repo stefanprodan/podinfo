@@ -6,7 +6,8 @@
 // take a growing share of traffic up to half, the primary is promoted to the new
 // version, then the API goes away for a few seconds.
 // Echo answers with the calls of a weather service: satellite fails one call in three,
-// forecast is sometimes slow, and every seventh echo fails.
+// forecast is sometimes slow, radar takes seconds every fifth echo from the first, every
+// seventh echo fails and every thirteenth never answers.
 
 let step = 0,
   pings = 0,
@@ -127,7 +128,7 @@ function satellite() {
   return call(url, "satellite-5d7b9c6f8-q8wlr", between(10, 20));
 }
 
-function graph() {
+function graph(slowRadar) {
   const slow = Math.random() < 0.15;
   return {
     // The pod that answered the last poll, renamed to the root of the graph.
@@ -148,7 +149,7 @@ function graph() {
           call(
             "http://radar:9898/echo",
             "radar-8f6c4d7b9-z5nkp",
-            between(8, 16),
+            slowRadar ? between(2500, 4500) : between(8, 16),
           ),
         ],
       ),
@@ -166,17 +167,25 @@ function graph() {
   };
 }
 
-window.fetch = (url) => {
+window.fetch = (url, options) => {
   if (String(url).endsWith("/api/info"))
     return new Promise((resolve) => resolve(json(info(), 200)));
   if (String(url).endsWith("/api/pod"))
     return new Promise((resolve) => resolve(pod()));
   return new Promise((resolve, reject) => {
-    const fail = ++pings % 7 === 0;
-    const answer = graph();
-    setTimeout(() => {
-      if (fail) reject(new TypeError("demo failure"));
+    const n = ++pings;
+    const answer = graph(n % 5 === 1);
+    const answered = () => {
+      if (n % 7 === 0) reject(new TypeError("demo failure"));
       else resolve(json(answer, 200));
-    }, between(6, 14) + took(answer.backends));
+    };
+    const timer =
+      n % 13 === 0
+        ? 0
+        : setTimeout(answered, between(6, 14) + took(answer.backends));
+    options?.signal?.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(new DOMException("aborted", "AbortError"));
+    });
   });
 };

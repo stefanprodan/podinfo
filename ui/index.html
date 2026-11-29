@@ -18,12 +18,12 @@
 <main class="poster">
   <div class="bubbles" aria-hidden="true"></div>
   <p class="announcer sr" role="status"></p>
-  <p class="greeting"><span class="message"></span> <span class="build">revision <span class="revision"></span></span></p>
+  <p class="greeting"><span class="message">{{.Message}}</span> <span class="build">revision <span class="revision">{{.Revision}}</span></span></p>
   <div class="deck">
     <div class="stage">
       <div class="id">
-        <div class="clip"><h1 class="version"></h1></div>
-        <p class="served up"><span class="pulse" aria-hidden="true"></span>Served by <b class="hostname"></b></p>
+        <div class="clip"><h1 class="version">{{.Version}}</h1></div>
+        <p class="served up"><span class="pulse" aria-hidden="true"></span>Served by <b class="hostname">{{.Title}}</b></p>
         <p class="served lost" hidden><span class="pulse" aria-hidden="true"></span>No response since <b class="since"></b>, retrying</p>
       </div>
       <img class="logo" src="{{.Logo}}" alt="">
@@ -58,6 +58,7 @@
       <header class="map-head">
         <h2 id="map-title">Traffic map</h2>
         <p class="map-sum"></p>
+        <p class="map-build">podinfo <span class="map-version">{{.Version}}</span> <span aria-hidden="true">·</span> <span class="map-revision">{{.Revision}}</span></p>
       </header>
       <div class="currents"><svg aria-hidden="true"></svg></div>
       <ul class="map-calls sr" aria-label="Calls made by the last echo"></ul>

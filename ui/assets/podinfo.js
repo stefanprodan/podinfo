@@ -1,11 +1,15 @@
 // Copyright 2026 Stefan Prodan.
 // SPDX-License-Identifier: Apache-2.0
 
-import { $, el, request, setText, still } from "./helpers.js";
-import { closeTraffic, openTraffic, pingEcho } from "./traffic.js";
+import { $, el, request, setText, still, TIMEOUT_MS } from "./helpers.js";
+import {
+  closeTraffic,
+  openTraffic,
+  pingEcho,
+  prefillTraffic,
+} from "./traffic.js";
 
 const POLL_MS = 2000;
-const TIMEOUT_MS = 1500;
 const WINDOW = 30;
 const PING_MIN_MS = 350;
 const PING_FAILED_MS = 1600;
@@ -14,8 +18,11 @@ const LONG = 40;
 
 const root = document.documentElement;
 const themeColor = $('meta[name="theme-color"]');
+const greeting = $(".greeting");
 const message = $(".message");
 const revisionShort = $(".revision");
+const mapVersion = $(".map-version");
+const mapRevision = $(".map-revision");
 const stage = $(".stage");
 const version = $(".version");
 const hostname = $(".hostname");
@@ -44,11 +51,14 @@ const pixel = document
   .getContext("2d", { willReadFrequently: true });
 pixel.canvas.width = pixel.canvas.height = 1;
 
-// Pods of a version older than /api/pod answer it with 404; they still count as up.
+// Pods of a version older than /api/pod answer it with 404; they still count as up. The fallback to
+// /api/info shares the TIMEOUT_MS of the first request.
 function getInfo(sheetOpen) {
+  const deadline = performance.now() + TIMEOUT_MS;
   const fetched = sheetOpen
     ? request("/api/pod", {}, TIMEOUT_MS).catch((err) => {
-        if (err.status === 404) return request("/api/info", {}, TIMEOUT_MS);
+        if (err.status === 404)
+          return request("/api/info", {}, deadline - performance.now());
         throw err;
       })
     : request("/api/info", {}, TIMEOUT_MS);
@@ -326,12 +336,15 @@ function clearSheet() {
 }
 
 // Clips the closed sheet to the rollout bar, without a transition, so it opens out of the bar and closes into it.
+// The open map stretches the deck over the greeting, so the sheet is measured from where it rises once the map closes.
 function anchorSheet() {
   const box = sheet.getBoundingClientRect();
   const slot = bar.getBoundingClientRect();
+  const top =
+    box.top + (root.dataset.view === "map" ? greeting.offsetHeight : 0);
   const running = sheet.getAnimations().length > 0;
   if (!running) sheet.style.transition = "none";
-  sheet.style.setProperty("--bar-top", `${Math.max(0, slot.top - box.top)}px`);
+  sheet.style.setProperty("--bar-top", `${Math.max(0, slot.top - top)}px`);
   sheet.style.setProperty(
     "--bar-bottom",
     `${Math.max(0, box.bottom - slot.bottom)}px`,
@@ -344,7 +357,8 @@ function anchorSheet() {
 
 // Shows the details sheet, the traffic map or, with no name, the poster. Opening the
 // details empties them and polls /api/pod right away, so they never show one pod's
-// name over another pod's environment.
+// name over another pod's environment. The map gets the pod named by the title, which
+// the server renders and render() keeps current.
 function showView(name) {
   const was = root.dataset.view;
   if (name === was) return;
@@ -359,7 +373,7 @@ function showView(name) {
   share.inert = Boolean(name);
   details.inert = name !== "details";
   map.inert = name !== "map";
-  if (name === "map") openTraffic();
+  if (name === "map") openTraffic(document.title);
   else closeTraffic();
   if (was === "map") paint(latestColor);
   if (name) {
@@ -392,6 +406,8 @@ function render(info, sheetOpen) {
   if (info.message !== undefined) setText(message, info.message);
   setText(hostname, info.hostname);
   setText(revisionShort, revision.slice(0, 7));
+  setText(mapVersion, info.version);
+  setText(mapRevision, revision.slice(0, 7));
   if (info.logo && logo.getAttribute("src") !== info.logo) logo.src = info.logo;
   if (version.textContent !== info.version) {
     version.textContent = info.version;
@@ -508,5 +524,7 @@ window.addEventListener("resize", () => {
   anchorSheet();
   tabStops();
 });
+fitVersion();
 anchorSheet();
 poll();
+prefillTraffic();

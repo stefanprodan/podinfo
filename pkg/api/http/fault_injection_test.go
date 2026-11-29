@@ -5,6 +5,7 @@ package http
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -179,6 +180,14 @@ func TestFaultInjectionExcluded(t *testing.T) {
 		"/fault_injection/disable": true,
 		"/fault_injection/status":  true,
 		"/healthzz":                false,
+		"/ui/podinfo.js":           true,
+		"/ui/favicon.png":          true,
+		"/uix":                     false,
+		"/swagger":                 true,
+		"/swagger/":                true,
+		"/swagger/index.html":      true,
+		"/swagger.json":            true,
+		"/swaggerx":                false,
 	}
 	for p, want := range cases {
 		if got := faultInjectionExcluded(p); got != want {
@@ -191,24 +200,34 @@ func TestExemptFaultExcluded(t *testing.T) {
 	cases := []struct {
 		prefix  string
 		path    string
+		browser bool
 		faulted bool
 	}{
-		{"/", "/", true},
-		{"/", "/api/info", true},
-		{"/", "/healthz", false},
-		{"/", "/readyz", false},
-		{"/", "/metrics", false},
-		{"/", "/debug/pprof/", false},
-		{"/", "/fault_injection/disable", false},
-		{"/foo", "/foo", true},
-		{"/foo", "/foo/api/info", true},
-		{"/foo", "/foo/healthz", false},
-		{"/foo", "/foo/readyz", false},
-		{"/foo", "/foo/metrics", false},
-		{"/foo", "/foo/fault_injection/status", false},
+		{"/", "/", false, true},
+		{"/", "/", true, false},
+		{"/", "/ui/podinfo.js", false, false},
+		{"/", "/swagger/", true, false},
+		{"/", "/api/info", true, true},
+		{"/", "/api/echo", true, true},
+		{"/", "/healthz", false, false},
+		{"/", "/readyz", false, false},
+		{"/", "/metrics", false, false},
+		{"/", "/debug/pprof/", false, false},
+		{"/", "/fault_injection/disable", false, false},
+		{"/foo", "/foo", false, true},
+		{"/foo", "/foo/api/info", false, true},
+		{"/foo", "/foo/healthz", false, false},
+		{"/foo", "/foo/readyz", false, false},
+		{"/foo", "/foo/metrics", false, false},
+		{"/foo", "/foo/fault_injection/status", false, false},
+		{"/foo", "/foo", true, false},
+		{"/foo", "/foo/", true, false},
+		{"/foo", "/foo/", false, true},
+		{"/foo", "/foo/ui/traffic.js", false, false},
+		{"/foo", "/foo/api/info", true, true},
 	}
 	for _, tc := range cases {
-		t.Run(tc.prefix+" "+tc.path, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s %s browser=%v", tc.prefix, tc.path, tc.browser), func(t *testing.T) {
 			srv := NewMockServer()
 			srv.config.Prefix = tc.prefix
 			m := NewRandomErrorMiddleware()
@@ -217,8 +236,12 @@ func TestExemptFaultExcluded(t *testing.T) {
 				w.WriteHeader(http.StatusAccepted)
 			}))
 
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			if tc.browser {
+				req.Header.Set("User-Agent", "Mozilla/5.0")
+			}
 			rr := httptest.NewRecorder()
-			h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			h.ServeHTTP(rr, req)
 
 			want := http.StatusAccepted
 			if tc.faulted {
@@ -240,20 +263,70 @@ func TestRegisterMiddlewares_RandomDelayExempt(t *testing.T) {
 	srv.registerHandlers()
 	srv.registerMiddlewares()
 
-	for path, want := range map[string]time.Duration{
-		"/version": time.Second,
-		"/healthz": 0,
-		"/readyz":  0,
-		"/metrics": 0,
+	for _, tc := range []struct {
+		path    string
+		browser bool
+		want    time.Duration
+	}{
+		{"/version", false, time.Second},
+		{"/healthz", false, 0},
+		{"/readyz", false, 0},
+		{"/metrics", false, 0},
+		{"/ui/podinfo.js", false, 0},
+		{"/api/info", true, time.Second},
+		{"/", false, time.Second},
+		{"/", true, 0},
 	} {
-		t.Run(path, func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s browser=%v", tc.path, tc.browser), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+				if tc.browser {
+					req.Header.Set("User-Agent", "Mozilla/5.0")
+				}
 				start := time.Now()
-				srv.router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
-				if elapsed := time.Since(start); elapsed != want {
-					t.Errorf("got delay %v, want %v", elapsed, want)
+				srv.router.ServeHTTP(httptest.NewRecorder(), req)
+				if elapsed := time.Since(start); elapsed != tc.want {
+					t.Errorf("got delay %v, want %v", elapsed, tc.want)
 				}
 			})
+		})
+	}
+}
+
+func TestRegisterMiddlewares_FaultInjectionExempt(t *testing.T) {
+	defer faultInjection.Store(0)
+	faultInjection.Store(1)
+	srv := NewMockServer()
+	srv.registerHandlers()
+	srv.registerMiddlewares()
+
+	for _, tc := range []struct {
+		path       string
+		userAgents []string
+		wantStatus int
+		wantHTML   bool
+	}{
+		{"/", []string{"Mozilla/5.0"}, http.StatusOK, true},
+		{"/", []string{"curl/8.0"}, http.StatusInternalServerError, false},
+		{"/", nil, http.StatusInternalServerError, false},
+		{"/", []string{"curl/8.0", "Mozilla/5.0"}, http.StatusOK, true},
+		{"/swagger.json", nil, http.StatusOK, false},
+		{"/ui/podinfo.css", nil, http.StatusOK, false},
+		{"/api/info", []string{"Mozilla/5.0"}, http.StatusInternalServerError, false},
+	} {
+		t.Run(fmt.Sprintf("%s %v", tc.path, tc.userAgents), func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			for _, ua := range tc.userAgents {
+				req.Header.Add("User-Agent", ua)
+			}
+			rr := httptest.NewRecorder()
+			srv.router.ServeHTTP(rr, req)
+			if rr.Code != tc.wantStatus {
+				t.Errorf("got status %d, want %d", rr.Code, tc.wantStatus)
+			}
+			if html := strings.HasPrefix(rr.Header().Get("Content-Type"), "text/html"); html != tc.wantHTML {
+				t.Errorf("got Content-Type %q, want HTML %v", rr.Header().Get("Content-Type"), tc.wantHTML)
+			}
 		})
 	}
 }
