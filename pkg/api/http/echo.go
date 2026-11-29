@@ -78,6 +78,7 @@ const (
 // @Failure 413 {object} http.ErrorMessage "request body too large"
 // @Failure 499 {object} http.ErrorMessage "client closed request"
 // @Header 200,202,400,413,499 {string} X-Hostname "pod that answered"
+// @Header 200,202 {string} X-Color "value of --ui-color"
 func (s *Server) echoHandler(w http.ResponseWriter, r *http.Request) {
 	body, ok := s.readLimitedBody(w, r)
 	if !ok {

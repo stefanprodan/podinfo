@@ -123,6 +123,10 @@
                             "$ref": "#/definitions/http.EchoResponse"
                         },
                         "headers": {
+                            "X-Color": {
+                                "type": "string",
+                                "description": "value of --ui-color"
+                            },
                             "X-Hostname": {
                                 "type": "string",
                                 "description": "pod that answered"
@@ -135,6 +139,10 @@
                             "type": "file"
                         },
                         "headers": {
+                            "X-Color": {
+                                "type": "string",
+                                "description": "value of --ui-color"
+                            },
                             "X-Hostname": {
                                 "type": "string",
                                 "description": "pod that answered"
@@ -236,6 +244,12 @@
                         "description": "tar.gz archive, no body for HEAD",
                         "schema": {
                             "type": "file"
+                        },
+                        "headers": {
+                            "X-Artifact-Digest": {
+                                "type": "string",
+                                "description": "sha256 digest of the archive"
+                            }
                         }
                     },
                     "404": {
@@ -261,6 +275,12 @@
                         "description": "tar.gz archive, no body for HEAD",
                         "schema": {
                             "type": "file"
+                        },
+                        "headers": {
+                            "X-Artifact-Digest": {
+                                "type": "string",
+                                "description": "sha256 digest of the archive"
+                            }
                         }
                     },
                     "404": {
@@ -673,6 +693,10 @@
                             "$ref": "#/definitions/http.EchoResponse"
                         },
                         "headers": {
+                            "X-Color": {
+                                "type": "string",
+                                "description": "value of --ui-color"
+                            },
                             "X-Hostname": {
                                 "type": "string",
                                 "description": "pod that answered"
@@ -685,6 +709,10 @@
                             "type": "file"
                         },
                         "headers": {
+                            "X-Color": {
+                                "type": "string",
+                                "description": "value of --ui-color"
+                            },
                             "X-Hostname": {
                                 "type": "string",
                                 "description": "pod that answered"

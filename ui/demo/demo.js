@@ -7,7 +7,8 @@
 // version, then the API goes away for a few seconds.
 // Echo answers with the calls of a weather service: satellite fails one call in three,
 // forecast is sometimes slow, radar takes seconds every fifth echo from the first, every
-// seventh echo fails and every thirteenth never answers.
+// seventh echo fails and every thirteenth never answers. Echo answers carry Server-Timing,
+// and every fifth echo from the fourth spends seconds on the network.
 
 let step = 0,
   pings = 0,
@@ -51,10 +52,10 @@ function info() {
   };
 }
 
-function json(body, status) {
+function json(body, status, headers) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
   });
 }
 
@@ -175,14 +176,14 @@ window.fetch = (url, options) => {
   return new Promise((resolve, reject) => {
     const n = ++pings;
     const answer = graph(n % 5 === 1);
+    const app = between(6, 14) + took(answer.backends);
+    const network = n % 5 === 4 ? between(1500, 3000) : between(1, 4);
+    const timing = { "Server-Timing": `app;dur=${app.toFixed(1)}` };
     const answered = () => {
       if (n % 7 === 0) reject(new TypeError("demo failure"));
-      else resolve(json(answer, 200));
+      else resolve(json(answer, 200, timing));
     };
-    const timer =
-      n % 13 === 0
-        ? 0
-        : setTimeout(answered, between(6, 14) + took(answer.backends));
+    const timer = n % 13 === 0 ? 0 : setTimeout(answered, app + network);
     options?.signal?.addEventListener("abort", () => {
       clearTimeout(timer);
       reject(new DOMException("aborted", "AbortError"));

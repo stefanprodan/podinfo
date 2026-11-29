@@ -122,6 +122,7 @@ func (s *Server) loadArtifact() {
 // @Router /artifact [get]
 // @Router /artifact [head]
 // @Success 200 {file} file "tar.gz archive, no body for HEAD"
+// @Header 200 {string} X-Artifact-Digest "sha256 digest of the archive"
 // @Failure 404 {object} http.ErrorMessage "artifact not found"
 func (s *Server) artifactHandler(w http.ResponseWriter, r *http.Request) {
 	a := s.artifact

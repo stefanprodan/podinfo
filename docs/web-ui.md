@@ -39,7 +39,11 @@ waiting at once.
 
 Each echo sends a packet out along every call and back once the calls below it have answered.
 A packet crosses slower on a call that took 100 ms or more of its own time. A call keeps its previous
-time until its response is back. A failed call shows its reason, such as "connection refused" or
+time until its response is back. The browser's call shows its round trip and, from 100 ms, the part of it
+spent on the network, which is the round trip minus the pod's [`Server-Timing`](api.md#server-timing) and
+covers everything outside the pod but the upload of the request body: both directions, the ingress and
+proxies, the connection setup and the browser's own queueing. The network time is also what slows the packet on that call. Without the header,
+from an older podinfo or a proxy that strips it, the map shows the round trip alone. A failed call shows its reason, such as "connection refused" or
 "HTTP 500", when the packet reaches it, and a call that got no answer breaks off on the way.
 
 The map holds still while the packets travel, and an echo that answers in the meantime is drawn when

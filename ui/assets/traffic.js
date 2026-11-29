@@ -4,7 +4,8 @@
 // The traffic map draws the call graph of /api/echo: this browser, the pod that
 // answered and every backend below it. Every echo sends a packet along each call.
 // While an echo is on its way the map shows that it waits, and before the first
-// answer it sketches this browser and the pod that served the page.
+// answer it sketches this browser and the pod that served the page. The
+// browser's call shows the time spent outside the pod when the answer tells it.
 
 import { $, el, request, setText, still, TIMEOUT_MS } from "./helpers.js";
 
@@ -16,6 +17,7 @@ const WAIT_TICK_MS = 100;
 const WAIT_STILL_TICK_MS = 1000;
 // Packets cross a call in CROSSING_MS, or in SLOW_CROSSING_MS when its own
 // latency reaches SLOW_MS. A trip longer than TRIP_MS is sped up as a whole.
+// The browser's call shows its network time from SLOW_MS.
 // A call answered with an error turns back after TURN_MS.
 const SLOW_MS = 100;
 const CROSSING_MS = 400;
@@ -64,6 +66,11 @@ const NAME_GAP = 30;
 const LABEL_GAP = 14;
 const LINE = 19;
 const TIME_DY = -9;
+// The network time sits NETWORK_DY under the browser's call or, in a list, a
+// NETWORK_LINE under its time, where the pod's line leaves it NETWORK_ROOM.
+const NETWORK_DY = 17;
+const NETWORK_LINE = 15;
+const NETWORK_ROOM = 100;
 // Labels stop EDGE short of the right edge. On wide screens, labels under a hop
 // keep clear of the times between columns and labels beside a leaf keep clear
 // of the next column. In a list, names leave TIME_ROOM for the times.
@@ -177,9 +184,30 @@ const viewer = (() => {
   };
 })();
 
+// The part of a round trip spent outside the pod: the round trip minus the dur
+// of the app entry of Server-Timing, a header proxies may add entries to.
+// Undefined without the entry or when its time does not fit in the round trip,
+// so a pod older than the header gets no guess.
+function networkTime(header, rtt) {
+  for (const entry of (header || "").split(",")) {
+    const [name, ...params] = entry.split(";").map((part) => part.trim());
+    if (name !== "app") continue;
+    const dur = parseFloat(
+      params.find((param) => /^dur=/i.test(param))?.replace(/^dur="?/i, ""),
+    );
+    return dur >= 0 && dur <= rtt ? rtt - dur : undefined;
+  }
+}
+
+// "3.00 s network" for a network time that reaches SLOW_MS, else nothing.
+function networkNote(ms) {
+  return ms >= SLOW_MS ? `${millis(ms)} network` : "";
+}
+
 // Posts an echo and resolves to the answer, with the round trip this browser
-// measured, and its call graph. A pod without backends, or older than the call
-// graph, answers without one and is drawn alone. A malformed graph rejects.
+// measured and its network time if known, and its call graph. A pod without
+// backends, or older than the call graph, answers without one and is drawn
+// alone. A malformed graph rejects.
 function postEcho() {
   const started = performance.now();
   return request(
@@ -197,7 +225,8 @@ function postEcho() {
     .then((res) => {
       const rtt = performance.now() - started;
       const hostname = res.headers.get("X-Hostname") || "";
-      const alone = { hostname, backends: [], rtt };
+      const network = networkTime(res.headers.get("Server-Timing"), rtt);
+      const alone = { hostname, backends: [], rtt, network };
       if (res.status !== 200) return alone;
       return res.json().then((body) => {
         if (body?.backends === undefined || Array.isArray(body)) return alone;
@@ -205,6 +234,7 @@ function postEcho() {
           hostname: String(body.hostname || hostname),
           backends: body.backends,
           rtt,
+          network,
         };
       });
     })
@@ -268,6 +298,7 @@ function callGraph(answer) {
       pod: answer.hostname,
       status: 200,
       ms: answer.rtt,
+      network: answer.network,
       error: "",
     },
     client,
@@ -527,26 +558,25 @@ function placeLabels(d) {
 }
 
 // A call is a curve with its time riding on it. In a list, where the curves
-// are short, the times line up at the right edge.
+// are short, the times line up at the right edge. The browser's call has a
+// second line for the network time.
 function drawCall(d) {
   d.call = svgEl("g", { class: "call" }, layers.calls);
   d.track = svgEl("path", { class: "track" }, d.call);
   const id = `call-${++callIds}`;
   d.glow = svgEl("path", { id, class: "glow" }, d.call);
-  if (layout.wide) {
+  const line = (name, dy) => {
+    if (!layout.wide)
+      return svgEl("text", { class: name, "text-anchor": "end" }, d.call);
     const text = svgEl(
       "text",
-      { class: "latency", dy: TIME_DY, "text-anchor": "middle" },
+      { class: name, dy, "text-anchor": "middle" },
       d.call,
     );
-    d.latency = svgEl("textPath", { href: `#${id}`, startOffset: "50%" }, text);
-  } else {
-    d.latency = svgEl(
-      "text",
-      { class: "latency", "text-anchor": "end" },
-      d.call,
-    );
-  }
+    return svgEl("textPath", { href: `#${id}`, startOffset: "50%" }, text);
+  };
+  d.latency = line("latency", TIME_DY);
+  if (d.hop.kind === "pod") d.network = line("network", NETWORK_DY);
 }
 
 // The client is drawn as its device: a screen on a stand, or a phone.
@@ -580,8 +610,10 @@ function routeCalls() {
     const path = curve(drawing.get(d.hop.parent.key), d, layout.wide);
     d.track.setAttribute("d", path);
     d.glow.setAttribute("d", path);
-    if (!layout.wide)
-      setAttrs(d.latency, { x: layout.right - EDGE, y: d.y - EDGE });
+    if (layout.wide) continue;
+    const at = { x: layout.right - EDGE, y: d.y - EDGE };
+    setAttrs(d.latency, at);
+    if (d.network) setAttrs(d.network, { ...at, y: at.y + NETWORK_LINE });
   }
   if (handed) placeOnCall(handed.dot, handed.at);
 }
@@ -723,7 +755,8 @@ function labelMap(graph, moving) {
 
 // Shows the time and outcome of the call to a hop: the pod that answered and,
 // for a failed call, the reason. Reveals a hop new to the map. A failed call
-// moves under the others, so it does not dash a stem it shares with them.
+// moves under the others, so it does not dash a stem it shares with them. In a
+// list, the pod's line stops short of a network time.
 function settleCall(d) {
   const { hop } = d;
   const failed = Boolean(hop.error);
@@ -735,7 +768,13 @@ function settleCall(d) {
     if (failed) layers.calls.prepend(d.call);
     setText(d.latency, d.time);
   }
-  fit(d.sub, podLabel(hop), labelRoom(d));
+  const network = d.network ? networkNote(hop.network) : "";
+  if (d.network) setText(d.network, network);
+  fit(
+    d.sub,
+    podLabel(hop),
+    labelRoom(d) - (network && !layout.wide ? NETWORK_ROOM : 0),
+  );
   // Without a pod, the reason takes the pod line. In a list, where touch has no
   // tooltip, it wraps to a second line before it is cut.
   d.why.setAttribute("y", d.nameY + (d.sub.textContent ? 2 : 1) * LINE);
@@ -770,11 +809,12 @@ function fitLines(node, text, max) {
   fit(second, words.slice(n).join(" "), max);
 }
 
-// The time a packet takes to cross a call. A call's own latency is its latency
-// minus that of the slowest call it made.
+// The time a packet takes to cross a call. A call's own latency is its network
+// time if known, else its latency minus that of the slowest call it made.
 function crossing(hop) {
   const below = Math.max(0, ...hop.children.map((c) => c.ms || 0));
-  return (hop.ms || 0) - below >= SLOW_MS ? SLOW_CROSSING_MS : CROSSING_MS;
+  const own = hop.network ?? (hop.ms || 0) - below;
+  return own >= SLOW_MS ? SLOW_CROSSING_MS : CROSSING_MS;
 }
 
 let open = false;
@@ -948,7 +988,7 @@ function showGraph(answer, graph) {
   if (recovered && open) announce("Echo answered");
   const moving = canAnimate();
   const report = () => {
-    restore = () => describeMap(graph, answer.rtt);
+    restore = () => describeMap(graph, answer);
     restore();
     noteFailures(graph);
   };
@@ -959,7 +999,7 @@ function showGraph(answer, graph) {
       report();
       return;
     }
-    if (!restore) describeMap(graph, answer.rtt);
+    if (!restore) describeMap(graph, answer);
     else if (recovered) restore();
     landed = report;
     startTrip(graph);
@@ -1000,10 +1040,12 @@ function graphFailed(err, at) {
 }
 
 // Writes the summary and the call list that screen readers get in place of the
-// drawing.
-function describeMap(graph, rtt) {
+// drawing. The summary ends with the round trip of the answer and its network
+// time.
+function describeMap(graph, answer) {
   const { calls, failed } = tally(graph);
-  const trip = `${millis(rtt)} round trip`;
+  const network = networkNote(answer.network);
+  const trip = `${millis(answer.rtt)} round trip${network && `, ${network}`}`;
   if (calls) {
     summary.replaceChildren(
       `${calls} hop${calls > 1 ? "s" : ""}, `,
@@ -1053,7 +1095,11 @@ function listCalls(graph) {
     const outcome = hop.error
       ? `failed: ${detail(hop.error)}`
       : millis(hop.ms) || "answered";
-    setText(li, `${hop.name}${pod}, called by ${hop.parent.name}, ${outcome}`);
+    const network = networkNote(hop.network);
+    setText(
+      li,
+      `${hop.name}${pod}, called by ${hop.parent.name}, ${outcome}${network && `, ${network}`}`,
+    );
     if (callList.children[i] !== li)
       callList.insertBefore(li, callList.children[i] || null);
   });

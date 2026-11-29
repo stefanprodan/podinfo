@@ -29,6 +29,7 @@ spec:
       labels:
         app.kubernetes.io/name: forecast
     spec:
+      enableServiceLinks: false
       containers:
         - name: podinfo
           image: ghcr.io/stefanprodan/podinfo:7.0.0
