@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"sync/atomic"
+
+	"github.com/gorilla/mux"
 )
 
 // faultInjection is 1 while the server answers 500 on the application
@@ -15,14 +17,15 @@ import (
 // against a single failing replica.
 var faultInjection atomic.Int32
 
-// faultInjectionExcluded reports whether the path bypasses fault injection.
-// The probes, metrics, pprof and the control endpoints keep working, so
-// Kubernetes does not restart the pod while a circuit breaker detects the fault.
+// faultInjectionExcluded reports whether the path bypasses fault injection,
+// --random-delay and --random-error. The probes, metrics, pprof and the
+// control endpoints, /readyz/* included, keep working, so Kubernetes does not
+// restart the pod while a circuit breaker detects the fault.
 func faultInjectionExcluded(p string) bool {
 	switch {
 	case strings.HasPrefix(p, "/fault_injection"):
 		return true
-	case p == "/healthz", p == "/readyz":
+	case p == "/healthz", p == "/readyz", strings.HasPrefix(p, "/readyz/"):
 		return true
 	case p == "/metrics":
 		return true
@@ -49,25 +52,52 @@ func faultInjectionMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// faultExcluded reports whether the request path, with the --prefix
+// stripped, is in the exclusion list of faultInjectionExcluded.
+func (s *Server) faultExcluded(r *http.Request) bool {
+	p := r.URL.Path
+	if prefix := s.config.Prefix; prefix != "" && prefix != "/" {
+		if trimmed, ok := strings.CutPrefix(p, prefix); ok {
+			if trimmed == "" {
+				trimmed = "/"
+			}
+			p = trimmed
+		}
+	}
+	return faultInjectionExcluded(p)
+}
+
 // faultInjectionMiddleware strips the --prefix from the path before checking
 // the exclusion list.
 func (s *Server) faultInjectionMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := r.URL.Path
-		if prefix := s.config.Prefix; prefix != "" && prefix != "/" {
-			if trimmed, ok := strings.CutPrefix(p, prefix); ok {
-				if trimmed == "" {
-					trimmed = "/"
-				}
-				p = trimmed
-			}
-		}
-		if faultInjection.Load() == 1 && !faultInjectionExcluded(p) {
+		if faultInjection.Load() == 1 && !s.faultExcluded(r) {
 			writeInjectedFault(w)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// exemptFaultExcluded returns mw with the paths of faultExcluded sent
+// straight to the next handler.
+func (s *Server) exemptFaultExcluded(mw mux.MiddlewareFunc) mux.MiddlewareFunc {
+	return func(next http.Handler) http.Handler {
+		faulted := mw(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if s.faultExcluded(r) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			faulted.ServeHTTP(w, r)
+		})
+	}
+}
+
+// FaultInjectionEnabled reports whether fault injection is on. The state is
+// shared by all the servers of the process.
+func (s *Server) FaultInjectionEnabled() bool {
+	return faultInjection.Load() == 1
 }
 
 // EnableFaultInjection godoc
@@ -102,7 +132,7 @@ func (s *Server) disableFaultInjectionHandler(w http.ResponseWriter, r *http.Req
 // @Success 200 {object} map[string]string
 func (s *Server) faultInjectionStatusHandler(w http.ResponseWriter, r *http.Request) {
 	state := "disabled"
-	if faultInjection.Load() == 1 {
+	if s.FaultInjectionEnabled() {
 		state = "enabled"
 	}
 	s.JSONResponse(w, r, map[string]string{"fault_injection": state})

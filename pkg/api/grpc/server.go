@@ -48,15 +48,16 @@ import (
 // Server runs the podinfo gRPC API: the services of this package, health
 // checking and reflection.
 type Server struct {
-	logger       *zap.Logger
-	config       *Config
-	spiffe       *spiffe.Source
-	keyPair      *keypair.KeyPair
-	tokens       *token.Service
-	cache        redis.UniversalClient
-	tracker      *tracker.Tracker
-	backends     []echoBackend
-	backendConns []*grpc.ClientConn
+	logger         *zap.Logger
+	config         *Config
+	spiffe         *spiffe.Source
+	keyPair        *keypair.KeyPair
+	tokens         *token.Service
+	cache          redis.UniversalClient
+	tracker        *tracker.Tracker
+	faultInjection func() bool
+	backends       []echoBackend
+	backendConns   []*grpc.ClientConn
 }
 
 // Config holds the settings of the gRPC server. The mapstructure tags name
@@ -77,10 +78,16 @@ type Config struct {
 	Unhealthy         bool          `mapstructure:"unhealthy"`
 	Unready           bool          `mapstructure:"unready"`
 	DataPath          string        `mapstructure:"data-path"`
+	RandomDelay       bool          `mapstructure:"random-delay"`
+	RandomDelayUnit   string        `mapstructure:"random-delay-unit"`
+	RandomDelayMin    int           `mapstructure:"random-delay-min"`
+	RandomDelayMax    int           `mapstructure:"random-delay-max"`
+	RandomError       bool          `mapstructure:"random-error"`
 }
 
 // NewServer returns a Server that does not listen yet. The SPIFFE source, key
-// pair, token service, cache client and tracker are optional and must be set before ListenAndServe.
+// pair, token service, cache client, tracker and fault injection state are
+// optional and must be set before ListenAndServe.
 func NewServer(config *Config, logger *zap.Logger) *Server {
 	return &Server{
 		logger: logger,
@@ -116,6 +123,12 @@ func (s *Server) SetCache(client redis.UniversalClient) {
 // is nil. The caller closes it after the server stops.
 func (s *Server) SetTracker(t *tracker.Tracker) {
 	s.tracker = t
+}
+
+// SetFaultInjection fails the traced calls with Internal while enabled
+// reports true, or never when it is nil. enabled is called on every call.
+func (s *Server) SetFaultInjection(enabled func() bool) {
+	s.faultInjection = enabled
 }
 
 // ListenAndServe starts the gRPC server and returns it with its health server.

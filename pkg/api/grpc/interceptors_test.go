@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -25,6 +26,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health"
 	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/reflection"
 	"google.golang.org/grpc/reflection/grpc_reflection_v1"
 	grpcstatus "google.golang.org/grpc/status"
@@ -344,5 +346,40 @@ func TestGrpcTrackInterceptors(t *testing.T) {
 	if len(fields) != 1 || m.HGet("requests:podinfo-0", "echo.v1.EchoService/Echo") != "2" {
 		t.Errorf("request counts have fields %v with Echo at %q, want only Echo at 2",
 			fields, m.HGet("requests:podinfo-0", "echo.v1.EchoService/Echo"))
+	}
+}
+
+func TestGrpcFaultInjection(t *testing.T) {
+	mr := miniredis.RunT(t)
+	client := redis.NewUniversalClient(tracker.Options(&redis.UniversalOptions{Addrs: []string{mr.Addr()}}))
+	tr := tracker.New(client, "podinfo-0", zap.NewNop())
+	t.Cleanup(func() { _ = tr.Close() })
+	s := &Server{logger: zap.NewNop(), config: &Config{Hostname: "podinfo-0"}, tracker: tr}
+	s.SetFaultInjection(func() bool { return true })
+	m := newMetrics(prometheus.NewRegistry())
+	srv := grpc.NewServer(s.serverOptions(m)...)
+	echov1.RegisterEchoServiceServer(srv, &echoServer{config: s.config, logger: s.logger})
+	healthSrv := health.NewServer()
+	grpc_health_v1.RegisterHealthServer(srv, healthSrv)
+	reflection.Register(srv)
+	conn := newBufconnClient(t, srv)
+
+	var header metadata.MD
+	_, err := echov1.NewEchoServiceClient(conn).Echo(context.Background(), &echov1.EchoRequest{Body: "test"}, grpc.Header(&header))
+	wantCode(t, "Echo", err, codes.Internal)
+	if got := strings.Join(header.Get("x-hostname"), ","); got != "podinfo-0" {
+		t.Errorf("x-hostname header = %q, want podinfo-0", got)
+	}
+	assertHealth(t, grpc_health_v1.NewHealthClient(conn), "", grpc_health_v1.HealthCheckResponse_SERVING)
+	listServices(t, conn)
+	if err := tr.Close(); err != nil {
+		t.Fatalf("Close returned %v", err)
+	}
+
+	if got := testutil.ToFloat64(m.counter.WithLabelValues(codes.Internal.String())); got != 1 {
+		t.Errorf("grpc_requests_total{status=Internal} = %v, want 1", got)
+	}
+	if got := mr.HGet("requests:podinfo-0", "echo.v1.EchoService/Echo"); got != "1" {
+		t.Errorf("Echo request count %q, want 1", got)
 	}
 }

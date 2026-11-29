@@ -16,7 +16,8 @@ import (
 )
 
 // RandomDelayMiddleware delays every request by a random duration between
-// min and max, in seconds or milliseconds.
+// min and max, in seconds or milliseconds. The server leaves out the paths
+// excluded from fault injection.
 type RandomDelayMiddleware struct {
 	min  int
 	max  int

@@ -11,7 +11,7 @@
 * `GET /readyz` used by Kubernetes readiness probe
 * `POST /readyz/enable` signals the Kubernetes LB that this instance is ready to receive traffic
 * `POST /readyz/disable` signals the Kubernetes LB to stop sending requests to this instance
-* `POST /fault_injection/enable` makes this instance respond with HTTP 500 to all application endpoints (probes, metrics, pprof and the `/fault_injection/*` control endpoints stay healthy), for testing client-side circuit breakers and outlier detection against a single failing replica
+* `POST /fault_injection/enable` makes this instance respond with HTTP 500 to all application endpoints and with gRPC `Internal` to all gRPC calls (probes, metrics, pprof, the `/readyz/*` and `/fault_injection/*` control endpoints, gRPC health checking and reflection stay healthy), for testing client-side circuit breakers and outlier detection against a single failing replica
 * `POST /fault_injection/disable` restores normal responses
 * `GET /fault_injection/status` returns the current fault injection state (`enabled` or `disabled`)
 * `GET/POST/PUT /status/{code}` returns the status code
@@ -64,6 +64,13 @@ A missing or invalid token gets `401` (gRPC `Unauthenticated`).
 A valid one that lacks a required audience or claim gets `403` (gRPC `PermissionDenied`).
 The [JWT guide](jwt.md) covers the signing keys and their rotation, the validation rules, the tokens of another issuer
 (`--jwt-jwks-url`) and a setup with Istio.
+
+`--random-delay` waits a random time from `--random-delay-min` up to, but not including, `--random-delay-max`, in
+`--random-delay-unit` (`s` or `ms`), 0 to 4 seconds by default; with equal min and max it waits exactly that long.
+`--random-error` fails one request in three with HTTP `500`, `400` or `409` and gRPC `Internal`, `InvalidArgument` or
+`Aborted` with the message `random error`. Both flags apply to the HTTP and the gRPC API. Fault injection is checked
+first, and a gRPC call stops waiting when its deadline passes. The probes, metrics, pprof, the `/readyz/*` and
+`/fault_injection/*` endpoints, gRPC health checking and reflection are exempt from all three faults.
 
 ## Echo call graph
 
@@ -120,8 +127,8 @@ times out. Over HTTP every call waits for `--http-client-dial-timeout`, `2s` by 
 Over gRPC the first calls wait up to 2s, then the calls fail at once while the connection is retried in the background.
 `--http-client-timeout` and `--grpc-client-timeout` limit the whole call, `2m` by default.
 
-The echo responses have an `X-Hostname` header, also on their errors, the error responses of `--random-error` and the `500`
-of fault injection. Calls to the backends carry the depth of the call in the `X-Echo-Depth` header and
+The echo responses have an `X-Hostname` header and `x-hostname` gRPC metadata, also on their errors, the errors of
+`--random-error` and of fault injection. Calls to the backends carry the depth of the call in the `X-Echo-Depth` header and
 `x-echo-depth` gRPC metadata, from `1` for the backends of the first service. A service at depth `10` does not
 call its backends and reports them with the error `max echo depth of 10 exceeded`, so a cycle returns ten levels
 of answers and stops.
