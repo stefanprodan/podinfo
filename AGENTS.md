@@ -29,8 +29,8 @@ The project is structured as a Go module with the following components:
 │   ├── signals/    # Signal handling and graceful shutdown
 │   ├── telemetry/  # OpenTelemetry setup and log correlation
 │   └── version/    # Release version and Git revision
+├── scripts/        # End-to-end tests with Kubernetes Kind
 ├── signing/        # Cosign and Notation public keys
-├── test/           # End-to-end tests with Kubernetes Kind
 ├── timoni/         # Timoni module
 └── ui/             # Web UI and the vendored Swagger UI
 ```

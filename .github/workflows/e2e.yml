@@ -26,7 +26,7 @@ jobs:
         with:
           cluster_name: kind
       - name: Run integration tests
-        run: ./test/e2e.sh
+        run: ./scripts/e2e.sh
       - name: Debug failure
         if: failure()
         run: |
@@ -48,7 +48,7 @@ jobs:
         with:
           cluster_name: kind
       - name: Run SPIFFE integration tests
-        run: ./test/e2e-spiffe.sh
+        run: ./scripts/e2e-spiffe.sh
   kind-otel:
     runs-on: ubuntu-latest
     steps:
@@ -67,7 +67,7 @@ jobs:
         with:
           cluster_name: kind
       - name: Run OpenTelemetry integration tests
-        run: ./test/e2e-otel.sh
+        run: ./scripts/e2e-otel.sh
   kind-timoni:
     runs-on: ubuntu-latest
     services:
@@ -118,7 +118,7 @@ jobs:
           kubectl -n podinfo exec deploy/backend -- curl -sfd data localhost:9898/cache/e2e
           kubectl -n podinfo exec deploy/backend -- curl -sf localhost:9898/cache/e2e | grep data
       - name: Verify JWT
-        run: ./test/e2e-timoni.sh
+        run: ./scripts/e2e-timoni.sh
       - name: Debug failure
         if: failure()
         run: |

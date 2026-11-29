@@ -26,7 +26,7 @@ Workflow file names refer to `.github/workflows`.
 | Notation | `release.yml` |
 | GitHub Actions | `.github/workflows` (Dependabot) |
 | Redis image | `charts/podinfo/values.yaml`, `deploy/bases/cache/deployment.yaml` |
-| e2e charts and images | `test/*.sh`, `e2e.yml` |
+| e2e charts and images | `scripts/*.sh`, `e2e.yml` |
 | Grafana LGTM image | `deploy/otel/docker-compose.yaml` |
 | Timoni vendored schemas | `timoni/podinfo/cue.mod` |
 
@@ -137,17 +137,17 @@ action in `release.yml` and is set by hand.
 
 - Redis: `redis.tag` in `charts/podinfo/values.yaml` and the image in
   `deploy/bases/cache/deployment.yaml`.
-- cert-manager and Valkey charts: variables at the top of `test/e2e.sh`.
-- SPIRE charts and grpcurl: variables at the top of `test/e2e-spiffe.sh`. The SPIRE agent
+- cert-manager and Valkey charts: variables at the top of `scripts/e2e.sh`.
+- SPIRE charts and grpcurl: variables at the top of `scripts/e2e-spiffe.sh`. The SPIRE agent
   image is a literal further down in the same file.
-- OpenTelemetry Collector and grpcurl: variables at the top of `test/e2e-otel.sh`.
+- OpenTelemetry Collector and grpcurl: variables at the top of `scripts/e2e-otel.sh`.
 - Registry image: the `registry` service of the `kind-timoni` job in `e2e.yml`.
 - Grafana LGTM: `deploy/otel/docker-compose.yaml`. Check it with the steps in `deploy/otel/README.md`,
   nothing in CI runs that stack.
 
-The `e2e` workflow tests the rest on Kubernetes Kind: `kind-helm` runs `test/e2e.sh` with the
-chart's Redis over TLS, `kind-spiffe` runs `test/e2e-spiffe.sh`, `kind-otel` runs
-`test/e2e-otel.sh`, and `kind-timoni` applies `deploy/bases/cache` and runs `test/e2e-timoni.sh`.
+The `e2e` workflow tests the rest on Kubernetes Kind: `kind-helm` runs `scripts/e2e.sh` with the
+chart's Redis over TLS, `kind-spiffe` runs `scripts/e2e-spiffe.sh`, `kind-otel` runs
+`scripts/e2e-otel.sh`, and `kind-timoni` applies `deploy/bases/cache` and runs `scripts/e2e-timoni.sh`.
 
 ## Timoni vendored schemas
 
