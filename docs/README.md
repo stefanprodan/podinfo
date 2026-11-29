@@ -7,5 +7,6 @@
 - [OpenTelemetry](opentelemetry.md): traces, metrics and logs over OTLP
 - [Cache](cache.md): Redis and Valkey in standalone, Cluster and Sentinel mode, with TLS and mTLS
 - [JWT](jwt.md): issuing and validating tokens, signing keys and JWKS, rotation, remote issuers and Istio
+- [Microservices](microservices.md): a weather service of seven instances chained over HTTP and gRPC, with a cache and steady traffic
 - [SPIFFE mTLS](spiffe.md): X.509 SVIDs on the HTTPS and gRPC ports and for the backend calls
 - [Maintenance](maintenance.md): updating the pinned versions and cutting a release

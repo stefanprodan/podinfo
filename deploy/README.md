@@ -1,5 +1,8 @@
 # Deploy demo webapp
 
+For a weather service made of seven podinfo instances with a cache and steady HTTP and gRPC traffic,
+see the [microservices](microservices) example and its [guide](../docs/microservices.md).
+
 Demo webapp manifests:
 
 - [common](webapp/common)

@@ -17,14 +17,14 @@ for end-to-end testing and workshops.
 
 * [HTTP and gRPC API](docs/api.md) for testing clients, proxies and service meshes: echo, headers, status codes, delays, chunked responses and WebSockets
 * [CLI](docs/podcli.md) with health checks for HTTP, TCP, TLS certificates, WebSocket and gRPC, and steady echo traffic over HTTP and gRPC
-* Chaining of instances over HTTP and gRPC, each one calls its backends and passes on the trace context, to simulate a microservices topology
+* Chaining of instances over HTTP and gRPC, each one calls its backends and passes on the trace context, to simulate [microservices](docs/microservices.md)
 * Health checks (readiness and liveness)
 * Graceful shutdown on interrupt signals
 * File watcher for secrets and configmaps
 * Instrumented with Prometheus and [OpenTelemetry](docs/opentelemetry.md) (traces, metrics and logs over OTLP)
 * Structured logging with zap
 * 12-factor app with viper
-* Fault injection (random errors and latency)
+* Fault injection (random errors and latency) on HTTP and gRPC
 * [JWT](docs/jwt.md) issuer and validator for testing meshes and gateways, with RSA, EC and HMAC keys, JWKS and key rotation
 * TLS and [SPIFFE mTLS](docs/spiffe.md) on the HTTPS and gRPC ports, with X.509 SVIDs from the SPIFFE Workload API
 * Redis and Valkey [cache](docs/cache.md) in standalone, Cluster and Sentinel mode, with TLS and mTLS
@@ -78,6 +78,21 @@ docker run -dp 9898:9898 stefanprodan/podinfo
 
 See the [install guide](docs/install.md) for the Helm repository, a frontend with a backend and a cache,
 and continuous delivery with Flux.
+
+### Microservices simulation
+
+Podinfo instances chained over HTTP and gRPC make a small microservice application out of one image.
+The microservices example runs a weather service of seven instances, a Redis cache and two client apps
+that keep steady HTTP and gRPC traffic on it. Slow down, break or scale any service, and see how a gateway,
+a service mesh or a progressive delivery tool handles it on the traffic map.
+
+![podinfo-ui-microservices](https://raw.githubusercontent.com/stefanprodan/podinfo/gh-pages/screens/podinfo-ui-v7-microservices.png)
+
+```bash
+kubectl apply -k github.com/stefanprodan/podinfo//deploy/microservices
+```
+
+See the [microservices guide](docs/microservices.md) for the experiments.
 
 ### License
 
