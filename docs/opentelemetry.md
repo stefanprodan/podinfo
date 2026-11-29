@@ -26,5 +26,5 @@ for its [request count](cache.md#pods-and-requests), which can end after the ser
 request logs are written at debug level. The Prometheus `/metrics` endpoint is always on, and its
 histograms carry exemplars when scraped as OpenMetrics.
 
-The [otel](../otel/README.md) directory runs two podinfo instances with Grafana otel-lgtm,
+The [deploy/otel](../deploy/otel/README.md) directory runs two podinfo instances with Grafana otel-lgtm,
 with traces, logs and metrics correlated in Grafana.

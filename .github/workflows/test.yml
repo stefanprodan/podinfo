@@ -10,18 +10,21 @@ permissions:
   contents: read
 
 env:
+  GO_VERSION: 1.27.x
   HELM_VERSION: 4.2.4
+  BIOME_VERSION: 2.6.8
+  BUF_VERSION: 1.75.0
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/runner-cleanup
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.27.x
+          go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: |
             **/go.sum
             **/go.mod
@@ -36,11 +39,11 @@ jobs:
       - name: Setup Biome
         uses: biomejs/setup-biome@4c91541eaada48f67d7dbd7833600ce162b68f51 # v2.7.1
         with:
-          version: 2.6.8
+          version: ${{ env.BIOME_VERSION }}
       - name: Setup Buf
         uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
-          version: 1.75.0
+          version: ${{ env.BUF_VERSION }}
           setup_only: true
       - name: Run unit tests
         run: make test

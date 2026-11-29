@@ -40,7 +40,7 @@ These behaviors are features. Reports about them are closed without a CVE.
 - Podinfo fetching the key set of `--jwt-jwks-url` and accepting the tokens signed with its keys.
 - The Redis bundled with the Helm chart running without a password, and without TLS unless `redis.tls.enabled` is set.
 - Insecure options being available: `--h2c`, plain HTTP, plaintext gRPC.
-- Findings in `test/`, `deploy/`, `otel/` and the UI demo, which are examples and test fixtures.
+- Findings in `scripts/`, `deploy/` and the UI demo, which are examples and test fixtures.
 - A CVE in a Go module, in the Go toolchain or in the base image. Do not open issues or pull requests for them.
   Dependencies are updated before every release, Dependabot opens pull requests for the Go modules with
   a security advisory, and `govulncheck` runs on every pull request.

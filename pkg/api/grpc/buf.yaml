@@ -1,6 +1,6 @@
 version: v2
 modules:
-  - path: pkg/api/grpc
+  - path: .
 lint:
   use:
     - STANDARD

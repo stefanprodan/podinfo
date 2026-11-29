@@ -16,18 +16,18 @@ Workflow file names refer to `.github/workflows`.
 | Go modules | `go.mod` |
 | Alpine | `Dockerfile` |
 | swag | `go.mod` tool directive |
-| protoc-gen-go-grpc | `buf.gen.yaml` |
+| protoc-gen-go-grpc | `pkg/api/grpc/buf.gen.yaml` |
 | Helm chart values schema generator | `Makefile`, `gen-chart-schema` target |
 | Swagger UI | `Makefile`, `SWAGGER_UI_VERSION` and `SWAGGER_UI_SHA512` |
 | golangci-lint | `.golangci-lint-version` |
-| Biome | `biome.json`, `test.yml` |
+| Biome | `ui/biome.json`, `test.yml` |
 | buf | `test.yml` |
 | Helm | `test.yml`, `e2e.yml`, `release.yml` |
 | Notation | `release.yml` |
 | GitHub Actions | `.github/workflows` (Dependabot) |
 | Redis image | `charts/podinfo/values.yaml`, `deploy/bases/cache/deployment.yaml` |
-| e2e charts and images | `test/*.sh`, `e2e.yml` |
-| Grafana LGTM image | `otel/docker-compose.yaml` |
+| e2e charts and images | `scripts/*.sh`, `e2e.yml` |
+| Grafana LGTM image | `deploy/otel/docker-compose.yaml` |
 | Timoni vendored schemas | `timoni/podinfo/cue.mod` |
 
 Not pinned: goreleaser and the Flux CLI run at their latest release, and govulncheck runs on
@@ -40,11 +40,11 @@ The Go minor version is set in four places that must agree:
 
 - the `go` line of `go.mod`
 - the `golang:<version>-alpine` builder image in `Dockerfile`
-- `go-version` in `test.yml` and in `release.yml`
+- `GO_VERSION` at the top of `test.yml` and `release.yml`
 
 golangci-lint refuses to run when it was built with an older Go than the `go` line,
 so update golangci-lint in the same pull request when the minor version changes.
-Delete `bin/golangci-lint-*` after changing the local Go version, `make lint-go` rebuilds it.
+`golangci-lint version` must print a Go no older than the `go` line.
 
 ## Go modules
 
@@ -78,7 +78,7 @@ Stay on swag v1. The spec is Swagger 2.0 on purpose: `/swagger.json` is document
 input for Linkerd service profiles and Gloo route discovery.
 
 `protoc-gen-go` runs at the version of `google.golang.org/protobuf` in `go.mod`.
-`protoc-gen-go-grpc` is pinned in `buf.gen.yaml`. After changing either, run `make gen-proto`.
+`protoc-gen-go-grpc` is pinned in `pkg/api/grpc/buf.gen.yaml`. After changing either, run `make gen-proto`.
 
 The Helm chart values schema generator is pinned in the `gen-chart-schema` target.
 After changing it, run `make gen-chart-schema`.
@@ -106,47 +106,50 @@ relax `swaggerCSP` in `pkg/api/http/swagger.go` rather than loading anything fro
 
 ## Linters
 
-Set the golangci-lint version in `.golangci-lint-version`. The Makefile and the golangci-lint
-action in `test.yml` both read it. Run `make lint-go` and fix what the new version reports.
+Set the golangci-lint version in `.golangci-lint-version`, the golangci-lint action in `test.yml`
+reads it. `golangci-lint version` must print the same version locally.
+Run `make lint-go` and fix what the new version reports.
 Do not use `golangci-lint run --fix`, its fixers have produced wrong code in this repository.
 
-Set the Biome version in the `$schema` URL of `biome.json` and in `test.yml`.
+Set the Biome version in the `$schema` URL of `ui/biome.json` and in `BIOME_VERSION` at the top of `test.yml`.
 `biome --version` must print the same version locally. Run `make lint-ui`.
 
-Set the buf version in `test.yml`. `buf --version` must print the same version locally.
+Set the buf version in `BUF_VERSION` at the top of `test.yml`. `buf --version` must print the same version locally.
 Run `make lint-proto gen-proto`.
 
 ## Helm
 
-The Helm version is `HELM_VERSION` in `test.yml` and a literal in `e2e.yml` (three jobs) and
-`release.yml`. Change all five. The literals carry a `v` prefix, `HELM_VERSION` does not.
+The Helm version is `HELM_VERSION` at the top of `test.yml`, `e2e.yml` and `release.yml`,
+without the `v` prefix. Change all three.
 Run `make build-chart`.
 
 ## GitHub Actions
+
+The tool versions that Dependabot does not bump are set once at the top of each workflow, in `env`.
 
 Dependabot opens one grouped pull request a week for the actions, configured in
 `.github/dependabot.yaml`. Actions are pinned by commit SHA with the version in a comment.
 Keep that form when adding one.
 
 The Timoni CLI, Kind and Cosign versions are the defaults of their setup actions, so they
-change with the Dependabot pull request. The Notation CLI version is an input of its setup
-action in `release.yml` and is set by hand.
+change with the Dependabot pull request. The Notation CLI version is `NOTATION_VERSION`
+at the top of `release.yml` and is set by hand.
 
 ## Images and charts used by the manifests and tests
 
 - Redis: `redis.tag` in `charts/podinfo/values.yaml` and the image in
   `deploy/bases/cache/deployment.yaml`.
-- cert-manager and Valkey charts: variables at the top of `test/e2e.sh`.
-- SPIRE charts and grpcurl: variables at the top of `test/e2e-spiffe.sh`. The SPIRE agent
+- cert-manager and Valkey charts: variables at the top of `scripts/e2e.sh`.
+- SPIRE charts and grpcurl: variables at the top of `scripts/e2e-spiffe.sh`. The SPIRE agent
   image is a literal further down in the same file.
-- OpenTelemetry Collector and grpcurl: variables at the top of `test/e2e-otel.sh`.
+- OpenTelemetry Collector and grpcurl: variables at the top of `scripts/e2e-otel.sh`.
 - Registry image: the `registry` service of the `kind-timoni` job in `e2e.yml`.
-- Grafana LGTM: `otel/docker-compose.yaml`. Check it with the steps in `otel/README.md`,
+- Grafana LGTM: `deploy/otel/docker-compose.yaml`. Check it with the steps in `deploy/otel/README.md`,
   nothing in CI runs that stack.
 
-The `e2e` workflow tests the rest on Kubernetes Kind: `kind-helm` runs `test/e2e.sh` with the
-chart's Redis over TLS, `kind-spiffe` runs `test/e2e-spiffe.sh`, `kind-otel` runs
-`test/e2e-otel.sh`, and `kind-timoni` applies `deploy/bases/cache` and runs `test/e2e-timoni.sh`.
+The `e2e` workflow tests the rest on Kubernetes Kind: `kind-helm` runs `scripts/e2e.sh` with the
+chart's Redis over TLS, `kind-spiffe` runs `scripts/e2e-spiffe.sh`, `kind-otel` runs
+`scripts/e2e-otel.sh`, and `kind-timoni` applies `deploy/bases/cache` and runs `scripts/e2e-timoni.sh`.
 
 ## Timoni vendored schemas
 
