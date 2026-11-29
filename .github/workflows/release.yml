@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+env:
+  GO_VERSION: 1.27.x
+  HELM_VERSION: 4.2.4
+  NOTATION_VERSION: 1.1.0
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -18,14 +23,13 @@ jobs:
       attestations: write # needed for provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/runner-cleanup
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
       - uses: stefanprodan/timoni/actions/setup@58f38054cc5276178b1426fabaf0b5e066c7c271 # v0.38.0
       - name: Setup Notation CLI
         uses: notaryproject/notation-action/setup@b6fee73110795d6793253c673bd723f12bcf9bbb # v1.2.2
         with:
-          version: "1.1.0"
+          version: ${{ env.NOTATION_VERSION }}
       - name: Setup Notation signing keys
         run: |
           mkdir -p ~/.config/notation/localkeys/
@@ -37,11 +41,11 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.27.x
+          go-version: ${{ env.GO_VERSION }}
       - name: Setup Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
-          version: v4.2.4
+          version: v${{ env.HELM_VERSION }}
       - name: Setup QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:

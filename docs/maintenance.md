@@ -40,7 +40,7 @@ The Go minor version is set in four places that must agree:
 
 - the `go` line of `go.mod`
 - the `golang:<version>-alpine` builder image in `Dockerfile`
-- `go-version` in `test.yml` and in `release.yml`
+- `GO_VERSION` at the top of `test.yml` and `release.yml`
 
 golangci-lint refuses to run when it was built with an older Go than the `go` line,
 so update golangci-lint in the same pull request when the minor version changes.
@@ -111,27 +111,29 @@ reads it. `golangci-lint version` must print the same version locally.
 Run `make lint-go` and fix what the new version reports.
 Do not use `golangci-lint run --fix`, its fixers have produced wrong code in this repository.
 
-Set the Biome version in the `$schema` URL of `ui/biome.json` and in `test.yml`.
+Set the Biome version in the `$schema` URL of `ui/biome.json` and in `BIOME_VERSION` at the top of `test.yml`.
 `biome --version` must print the same version locally. Run `make lint-ui`.
 
-Set the buf version in `test.yml`. `buf --version` must print the same version locally.
+Set the buf version in `BUF_VERSION` at the top of `test.yml`. `buf --version` must print the same version locally.
 Run `make lint-proto gen-proto`.
 
 ## Helm
 
-The Helm version is `HELM_VERSION` in `test.yml` and a literal in `e2e.yml` (three jobs) and
-`release.yml`. Change all five. The literals carry a `v` prefix, `HELM_VERSION` does not.
+The Helm version is `HELM_VERSION` at the top of `test.yml`, `e2e.yml` and `release.yml`,
+without the `v` prefix. Change all three.
 Run `make build-chart`.
 
 ## GitHub Actions
+
+The tool versions that Dependabot does not bump are set once at the top of each workflow, in `env`.
 
 Dependabot opens one grouped pull request a week for the actions, configured in
 `.github/dependabot.yaml`. Actions are pinned by commit SHA with the version in a comment.
 Keep that form when adding one.
 
 The Timoni CLI, Kind and Cosign versions are the defaults of their setup actions, so they
-change with the Dependabot pull request. The Notation CLI version is an input of its setup
-action in `release.yml` and is set by hand.
+change with the Dependabot pull request. The Notation CLI version is `NOTATION_VERSION`
+at the top of `release.yml` and is set by hand.
 
 ## Images and charts used by the manifests and tests
 
