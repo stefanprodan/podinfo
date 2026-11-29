@@ -24,7 +24,7 @@ With a cache server, every podinfo instance keeps two hashes in it, named after 
 
 | Key                    | Fields                                                                         |
 |------------------------|--------------------------------------------------------------------------------|
-| `pod:<hostname>`       | `version` and `revision`, written at startup and every 30 seconds              |
+| `pod:<hostname>`       | `version` and `revision`, written at startup and every 20 seconds              |
 | `requests:<hostname>`  | the number of requests served, one field per route, created by the first request |
 
 A request is counted under the name of its span: the method and the route for HTTP, like `POST /echo`
@@ -47,7 +47,7 @@ and when the cache cannot keep up, requests are left out of the count.
 
 Both keys expire one minute after their last write, so they outlive the instance by a minute at most.
 The counts belong to the hostname: an instance that restarts under the same hostname within that minute continues them,
-and a cache outage longer than a minute starts them again.
+and a cache outage of 40 seconds or more can start them again.
 
 ## Cluster and Sentinel with TLS
 
