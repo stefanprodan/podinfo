@@ -24,6 +24,12 @@ var (
 	logger *zap.Logger
 )
 
+// requireSubcommand is the RunE of a command that only groups subcommands.
+// Cobra otherwise prints the help and succeeds, so a mistyped probe would pass.
+func requireSubcommand(cmd *cobra.Command, _ []string) error {
+	return fmt.Errorf("%s requires a command", cmd.CommandPath())
+}
+
 func main() {
 	var err error
 	logger, err = zap.NewDevelopment()

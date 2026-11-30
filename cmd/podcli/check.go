@@ -45,6 +45,8 @@ var checkCmd = &cobra.Command{
 	Use:   `check`,
 	Short: "Health check commands",
 	Long:  "Commands for running health checks",
+	Args:  cobra.NoArgs,
+	RunE:  requireSubcommand,
 }
 
 var checkURLCmd = &cobra.Command{

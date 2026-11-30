@@ -5,7 +5,7 @@ It runs health checks, opens WebSocket sessions and sends steady traffic to the 
 
 ## Health checks
 
-The `check` commands exit with 1 when the check fails, so they serve as Kubernetes exec probes
+The `check` commands exit with 1 when the check fails or the command is unknown, so they serve as Kubernetes exec probes
 and as Helm and Timoni test hooks. All but `cert` can retry with `--retry` and `--delay`:
 
 ```sh

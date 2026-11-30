@@ -6,6 +6,7 @@ package http
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -93,6 +94,49 @@ func TestDelayHandler(t *testing.T) {
 	if !r.MatchString(rr.Body.String()) {
 		t.Fatalf("handler returned unexpected body:\ngot \n%v \nwant \n%s",
 			rr.Body.String(), expected)
+	}
+}
+
+func TestWaitHandlersOutlastServerTimeout(t *testing.T) {
+	srv := NewMockServer()
+	srv.config.HTTPServerTimeout = 250 * time.Millisecond
+	srv.setupHandler()
+
+	for _, proto := range []string{"HTTP/1.1", "HTTP/2.0"} {
+		ts := httptest.NewUnstartedServer(srv.handler)
+		ts.Config.ReadTimeout = srv.config.HTTPServerTimeout
+		ts.Config.WriteTimeout = srv.config.HTTPServerTimeout
+		ts.EnableHTTP2 = proto == "HTTP/2.0"
+		ts.StartTLS()
+		t.Cleanup(ts.Close)
+
+		for _, tc := range []struct{ method, path, body string }{
+			{http.MethodGet, "/delay/1", ""},
+			{http.MethodGet, "/delay/1", "body"},
+			{http.MethodGet, "/chunked/1", ""},
+		} {
+			t.Run(fmt.Sprintf("%s %s %q", proto, tc.path, tc.body), func(t *testing.T) {
+				req, err := http.NewRequest(tc.method, ts.URL+tc.path, strings.NewReader(tc.body))
+				if err != nil {
+					t.Fatal(err)
+				}
+				resp, err := ts.Client().Do(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = resp.Body.Close() }()
+				if resp.Proto != proto {
+					t.Errorf("got %s, want %s", resp.Proto, proto)
+				}
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"delay": 1`) {
+					t.Errorf("got status %d and body %q, want 200 and the delay", resp.StatusCode, body)
+				}
+			})
+		}
 	}
 }
 

@@ -24,6 +24,8 @@ var echoCmd = &cobra.Command{
 	Use:   `echo`,
 	Short: "Echo load commands",
 	Long:  "Commands that send requests to the echo endpoints at a fixed rate and log the results",
+	Args:  cobra.NoArgs,
+	RunE:  requireSubcommand,
 }
 
 func init() {

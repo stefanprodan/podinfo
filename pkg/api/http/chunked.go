@@ -46,6 +46,7 @@ func (s *Server) chunkedHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Transfer-Encoding", "chunked")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
+	s.extendDeadlines(w, delay)
 	flusher.Flush()
 
 	if !wait(r.Context(), delay) {
