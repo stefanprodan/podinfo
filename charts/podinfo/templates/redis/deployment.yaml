@@ -57,6 +57,8 @@ spec:
                 - /redis-tls/tls.key
                 - --cacert
                 - /redis-tls/ca.crt
+                - --sni
+                - {{ template "podinfo.fullname" . }}-redis
                 {{- end }}
                 - ping
             initialDelaySeconds: 5
