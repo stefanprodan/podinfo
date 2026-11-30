@@ -259,6 +259,8 @@ redis:
   repository: docker.io/redis
   tag: 8.8.0 # @schema type:[string, number]
   imagePullSecrets: []
+  # the name of an existing service account for Redis, the podinfo one when empty
+  serviceAccountName: ""
   # the volume source of the Redis data directory, an emptyDir when empty, the cache is not persisted
   dataVolume: {} # @schema additionalProperties: true
   # set the Redis container security context
@@ -280,8 +282,7 @@ serviceAccount:
   # Specifies whether a service account should be created
   enabled: false
   # The name of the service account to use, set it to an existing one when enabled is false.
-  # If not set, the fullname template is used when enabled is true and "default" otherwise.
-  # Redis uses the created account only
+  # If not set, the fullname template is used when enabled is true and "default" otherwise
   name: # @schema type:[string, null]
   # List of image pull secrets if pulling from private registries
   imagePullSecrets: []

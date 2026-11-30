@@ -74,6 +74,7 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `redis.repository`                             | `docker.io/redis`              | Redis image repository                                                                             |
 | `redis.tag`                                    | `<VERSION>`                    | Redis image tag                                                                                    |
 | `redis.imagePullSecrets`                       | `[]`                           | Redis image pull secrets                                                                           |
+| `redis.serviceAccountName`                     | `""`                           | Existing service account for Redis, the podinfo one when empty                                     |
 | `redis.dataVolume`                             | `{}`                           | Volume source of the Redis data directory, an `emptyDir` when empty, the cache is not persisted    |
 | `redis.securityContext`                        | `{}`                           | The security context of the Redis container                                                        |
 | `redis.podSecurityContext`                     | `{}`                           | The security context of the Redis pod, `runAsNonRoot` requires a `runAsUser` such as `999`         |

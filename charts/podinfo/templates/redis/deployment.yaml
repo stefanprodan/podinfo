@@ -19,7 +19,7 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/redis/config.yaml") . | sha256sum | quote }}
     spec:
-      serviceAccountName: {{ ternary (include "podinfo.serviceAccountName" .) "default" .Values.serviceAccount.enabled | quote }}
+      serviceAccountName: {{ default (include "podinfo.serviceAccountName" .) .Values.redis.serviceAccountName | quote }}
       {{- if .Values.redis.imagePullSecrets }}
       imagePullSecrets: {{ toYaml .Values.redis.imagePullSecrets | nindent 8 }}
       {{- end }}
