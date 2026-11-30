@@ -55,9 +55,7 @@ spec:
         {{- end }}
     spec:
       terminationGracePeriodSeconds: 30
-      {{- if .Values.serviceAccount.enabled }}
       serviceAccountName: {{ template "podinfo.serviceAccountName" . }}
-      {{- end }}
       {{- if .Values.image.pullSecrets }}
       imagePullSecrets: {{ toYaml .Values.image.pullSecrets | nindent 8 }}
       {{- end }}
@@ -321,7 +319,11 @@ spec:
     {{- end }}
       volumes:
       - name: data
+        {{- with .Values.dataVolume }}
+        {{- toYaml . | nindent 8 }}
+        {{- else }}
         emptyDir: {}
+        {{- end }}
       {{- if .Values.spiffe.enabled }}
       - name: spiffe-workload-api
         csi:

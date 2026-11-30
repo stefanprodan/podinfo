@@ -74,6 +74,7 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `redis.repository`                             | `docker.io/redis`              | Redis image repository                                                                             |
 | `redis.tag`                                    | `<VERSION>`                    | Redis image tag                                                                                    |
 | `redis.imagePullSecrets`                       | `[]`                           | Redis image pull secrets                                                                           |
+| `redis.dataVolume`                             | `{}`                           | Volume source of the Redis data directory, an `emptyDir` when empty                                |
 | `redis.tls.enabled`                            | `false`                        | Serve Redis over mutual TLS with cert-manager certificates, podinfo presents a client certificate   |
 | `redis.tls.issuerRef`                          | `{}`                           | CA issuer that signs the Redis and podinfo certificates, a CA created by the chart when empty      |
 | `redis.tls.duration`                           | `8760h`                        | Lifetime of the Redis server certificate                                                           |
@@ -145,8 +146,9 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `hpa.memory`                                   | `None`                         | Target memory usage per pod                                                                        |
 | `hpa.requests`                                 | `None`                         | Target HTTP requests per second per pod                                                            |
 | `serviceAccount.enabled`                       | `false`                        | Whether a service account should be created                                                        |
-| `serviceAccount.name`                          | `None`                         | The name of the service account to use, if not set a name is generated using the fullname template |
+| `serviceAccount.name`                          | `None`                         | The service account to use, if not set the fullname when enabled and `default` otherwise           |
 | `serviceAccount.imagePullSecrets`              | `[]`                           | List of image pull secrets if pulling from private registries                                      |
+| `dataVolume`                                   | `{}`                           | Volume source of `/data`, where podinfo stores its data, an `emptyDir` when empty                  |
 | `securityContext`                              | `{}`                           | The security context to be set on the podinfo container                                            |
 | `podSecurityContext`                           | `{}`                           | The security context to be set on the pod                                                          |
 | `podAnnotations`                               | `{}`                           | Pod annotations                                                                                    |

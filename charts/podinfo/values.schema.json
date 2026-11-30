@@ -99,6 +99,10 @@
       },
       "additionalProperties": false
     },
+    "dataVolume": {
+      "type": "object",
+      "additionalProperties": true
+    },
     "extraArgs": {
       "type": "array"
     },
@@ -872,6 +876,10 @@
     "redis": {
       "type": "object",
       "properties": {
+        "dataVolume": {
+          "type": "object",
+          "additionalProperties": true
+        },
         "enabled": {
           "type": "boolean"
         },

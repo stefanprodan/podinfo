@@ -76,7 +76,11 @@ spec:
             {{- end }}
       volumes:
         - name: data
+          {{- with .Values.redis.dataVolume }}
+          {{- toYaml . | nindent 10 }}
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         - name: config
           configMap:
             name: {{ template "podinfo.fullname" . }}-redis
