@@ -3,7 +3,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ template "podinfo.fullname" . }}-redis
-  namespace: {{ include "podinfo.namespace" . }}
+  namespace: {{ include "podinfo.namespace" . | quote }}
   labels:
     app: {{ template "podinfo.fullname" . }}-redis
 spec:
@@ -19,16 +19,20 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/redis/config.yaml") . | sha256sum | quote }}
     spec:
-      {{- if .Values.serviceAccount.enabled }}
-      serviceAccountName: {{ template "podinfo.serviceAccountName" . }}
-      {{- end }}
+      serviceAccountName: {{ default (include "podinfo.serviceAccountName" .) .Values.redis.serviceAccountName | quote }}
       {{- if .Values.redis.imagePullSecrets }}
       imagePullSecrets: {{ toYaml .Values.redis.imagePullSecrets | nindent 8 }}
       {{- end }}
+      {{- with .Values.redis.podSecurityContext }}
+      securityContext: {{ toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: redis
-          image: "{{ .Values.redis.repository }}:{{ .Values.redis.tag }}"
+          image: "{{ .Values.redis.repository }}:{{ include "podinfo.scalar" .Values.redis.tag }}"
           imagePullPolicy: IfNotPresent
+          {{- with .Values.redis.securityContext }}
+          securityContext: {{ toYaml . | nindent 12 }}
+          {{- end }}
           command:
             - redis-server
             - "/redis-config/redis.conf"
@@ -53,6 +57,8 @@ spec:
                 - /redis-tls/tls.key
                 - --cacert
                 - /redis-tls/ca.crt
+                - --sni
+                - {{ template "podinfo.fullname" . }}-redis
                 {{- end }}
                 - ping
             initialDelaySeconds: 5
@@ -65,7 +71,7 @@ spec:
               cpu: 100m
               memory: 32Mi
           volumeMounts:
-            - mountPath: /var/lib/redis
+            - mountPath: /data
               name: data
             - mountPath: /redis-config
               name: config
@@ -76,7 +82,11 @@ spec:
             {{- end }}
       volumes:
         - name: data
+          {{- with .Values.redis.dataVolume }}
+          {{- toYaml . | nindent 10 }}
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         - name: config
           configMap:
             name: {{ template "podinfo.fullname" . }}-redis

@@ -3,7 +3,7 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: {{ template "podinfo.fullname" . }}
-  namespace: {{ include "podinfo.namespace" . }}
+  namespace: {{ include "podinfo.namespace" . | quote }}
   labels:
     {{- include "podinfo.labels" . | nindent 4 }}  
 spec:

@@ -99,6 +99,10 @@
       },
       "additionalProperties": false
     },
+    "dataVolume": {
+      "type": "object",
+      "additionalProperties": true
+    },
     "extraArgs": {
       "type": "array"
     },
@@ -872,13 +876,28 @@
     "redis": {
       "type": "object",
       "properties": {
+        "dataVolume": {
+          "type": "object",
+          "additionalProperties": true
+        },
         "enabled": {
           "type": "boolean"
         },
         "imagePullSecrets": {
           "type": "array"
         },
+        "podSecurityContext": {
+          "type": "object",
+          "additionalProperties": true
+        },
         "repository": {
+          "type": "string"
+        },
+        "securityContext": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "serviceAccountName": {
           "type": "string"
         },
         "tag": {

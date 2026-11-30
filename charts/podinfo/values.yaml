@@ -257,8 +257,19 @@ cacheOptions:
 redis:
   enabled: false
   repository: docker.io/redis
-  tag: 8.8.0 # @schema type:[string, number]
+  tag: 8.12.0 # @schema type:[string, number]
   imagePullSecrets: []
+  # the name of an existing service account for Redis, the podinfo one when empty
+  serviceAccountName: ""
+  # the volume source of the Redis data directory, an emptyDir when empty, the cache is not persisted
+  dataVolume: {} # @schema additionalProperties: true
+  # set the Redis container security context
+  securityContext: {} # @schema additionalProperties: true
+  # set the Redis pod security context
+  podSecurityContext: {} # @schema additionalProperties: true
+    # runAsNonRoot: true
+    # runAsUser: 999
+    # runAsGroup: 999
   # serve Redis over mutual TLS, podinfo presents a client certificate (cert-manager required)
   tls:
     enabled: false
@@ -270,17 +281,25 @@ redis:
 serviceAccount:
   # Specifies whether a service account should be created
   enabled: false
-  # The name of the service account to use.
-  # If not set and create is true, a name is generated using the fullname template
+  # The name of the service account to use, set it to an existing one when enabled is false.
+  # If not set, the fullname template is used when enabled is true and "default" otherwise
   name: # @schema type:[string, null]
   # List of image pull secrets if pulling from private registries
   imagePullSecrets: []
 
-# set container security context
+# the volume source of /data, an emptyDir when empty
+dataVolume: {} # @schema additionalProperties: true
+  # emptyDir:
+  #   sizeLimit: 1Gi
+
+# set the container security context of podinfo, the hook jobs and the test pods
 securityContext: {} # @schema additionalProperties: true
 
-# set pod security context
+# set the pod security context of podinfo, the hook jobs and the test pods
 podSecurityContext: {} # @schema additionalProperties: true
+  # runAsNonRoot: true
+  # runAsUser: 100
+  # runAsGroup: 101
 
 # -- Expose the service via Kubernetes Ingress
 # Requires an Ingress controller

@@ -3,10 +3,9 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: {{ template "podinfo.fullname" . }}-spiffe-test-{{ randAlphaNum 5 | lower }}
-  namespace: {{ include "podinfo.namespace" . }}
+  namespace: {{ include "podinfo.namespace" . | quote }}
   labels:
-    helm.sh/chart: {{ include "podinfo.chart" . }}
-    app.kubernetes.io/name: {{ template "podinfo.fullname" . }}-spiffe-test
+    {{- include "podinfo.testLabels" . | nindent 4 }}
   annotations:
     "helm.sh/hook": test-success
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
@@ -18,19 +17,24 @@ spec:
   imagePullSecrets: {{ toYaml . | nindent 4 }}
   {{- end }}
   # The test client gets its SVID with podinfo's service account.
-  serviceAccountName: {{ template "podinfo.serviceAccountName" . }}
+  serviceAccountName: {{ include "podinfo.serviceAccountName" . | quote }}
   # The agent returns PermissionDenied until it has synced the pod's
   # registration entry, so the fetch is retried by restarting the init
   # container. The deadline fails the test instead of retrying forever.
   restartPolicy: OnFailure
   activeDeadlineSeconds: 180
-  securityContext:
-    runAsUser: 1000
-    runAsGroup: 1000
-    runAsNonRoot: true
+  # The client reads the key written by the init container, both run as the same user.
+  {{- $podSecurityContext := dict "runAsUser" 1000 "runAsGroup" 1000 }}
+  {{- range $key, $value := .Values.podSecurityContext }}
+  {{- $_ := set $podSecurityContext $key $value }}
+  {{- end }}
+  securityContext: {{ toYaml $podSecurityContext | nindent 4 }}
   initContainers:
     - name: fetch-svid
       image: ghcr.io/spiffe/spire-agent:1.15.3
+      {{- with .Values.securityContext }}
+      securityContext: {{ toYaml . | nindent 8 }}
+      {{- end }}
       command:
         - /opt/spire/bin/spire-agent
         - api
@@ -48,8 +52,11 @@ spec:
           mountPath: /svid
   containers:
     - name: client
-      image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+      image: {{ include "podinfo.image" . | quote }}
       imagePullPolicy: {{ .Values.image.pullPolicy }}
+      {{- with .Values.securityContext }}
+      securityContext: {{ toYaml . | nindent 8 }}
+      {{- end }}
       command:
         - sh
         - -c
@@ -76,7 +83,7 @@ spec:
           {{- end }}
       env:
         - name: PODINFO_SVC
-          value: "https://{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.tls.port }}{{ trimSuffix "/" (.Values.prefix | default "/") }}"
+          value: "https://{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.tls.port }}{{ include "podinfo.prefix" . }}"
         {{- if .Values.service.grpcTLS }}
         - name: PODINFO_GRPC
           value: "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.grpcPort }}"

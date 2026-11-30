@@ -38,8 +38,11 @@ helm upgrade --install --wait podinfo ./charts/podinfo \
     --set hpa.cpu=95 \
     --set replicaCount=2 \
     --set hooks.postInstall.job.enabled=true \
+    --set hooks.postInstall.job.sleepSeconds=1 \
+    --set dataVolume.emptyDir.sizeLimit=64Mi \
     --set redis.enabled=true \
     --set redis.tls.enabled=true \
+    --set redis.dataVolume.emptyDir.sizeLimit=64Mi \
     --set jwt.secretName=podinfo-jwt \
     --namespace=default
 

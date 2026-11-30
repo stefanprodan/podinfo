@@ -1,11 +1,11 @@
-{{- if not (and .Values.service.grpcTLS .Values.spiffe.enabled) -}}
+{{- if and .Values.service.grpcPort (not (and .Values.service.grpcTLS .Values.spiffe.enabled)) -}}
 apiVersion: v1
 kind: Pod
 metadata:
   name: {{ template "podinfo.fullname" . }}-grpc-test-{{ randAlphaNum 5 | lower }}
-  namespace: {{ include "podinfo.namespace" . }}
+  namespace: {{ include "podinfo.namespace" . | quote }}
   labels:
-    {{- include "podinfo.labels" . | nindent 4 }}
+    {{- include "podinfo.testLabels" . | nindent 4 }}
   annotations:
     "helm.sh/hook": test-success
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
@@ -16,10 +16,16 @@ spec:
   {{- with .Values.image.pullSecrets }}
   imagePullSecrets: {{ toYaml . | nindent 4 }}
   {{- end }}
+  {{- with .Values.podSecurityContext }}
+  securityContext: {{ toYaml . | nindent 4 }}
+  {{- end }}
   containers:
     - name: podcli
-      image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+      image: {{ include "podinfo.image" . | quote }}
       imagePullPolicy: {{ .Values.image.pullPolicy }}
+      {{- with .Values.securityContext }}
+      securityContext: {{ toYaml . | nindent 8 }}
+      {{- end }}
       command: ["podcli", "check", "grpc", "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.grpcPort }}"{{ if .Values.service.grpcTLS }}, "--tls", "--insecure-skip-verify"{{ end }}]
   restartPolicy: Never
 {{- end }}

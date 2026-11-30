@@ -74,6 +74,10 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `redis.repository`                             | `docker.io/redis`              | Redis image repository                                                                             |
 | `redis.tag`                                    | `<VERSION>`                    | Redis image tag                                                                                    |
 | `redis.imagePullSecrets`                       | `[]`                           | Redis image pull secrets                                                                           |
+| `redis.serviceAccountName`                     | `""`                           | Existing service account for Redis, the podinfo one when empty                                     |
+| `redis.dataVolume`                             | `{}`                           | Volume source of the Redis data directory, an `emptyDir` when empty, the cache is not persisted    |
+| `redis.securityContext`                        | `{}`                           | The security context of the Redis container                                                        |
+| `redis.podSecurityContext`                     | `{}`                           | The security context of the Redis pod, `runAsNonRoot` requires a `runAsUser` such as `999`         |
 | `redis.tls.enabled`                            | `false`                        | Serve Redis over mutual TLS with cert-manager certificates, podinfo presents a client certificate   |
 | `redis.tls.issuerRef`                          | `{}`                           | CA issuer that signs the Redis and podinfo certificates, a CA created by the chart when empty      |
 | `redis.tls.duration`                           | `8760h`                        | Lifetime of the Redis server certificate                                                           |
@@ -99,7 +103,7 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `service.externalPort`                         | `9898`                         | ClusterIP HTTP port                                                                                |
 | `service.grpcPort`                             | `9999`                         | ClusterIP gRPC port                                                                                |
 | `service.grpcService`                          | `podinfo`                      | gRPC service name                                                                                  |
-| `service.grpcTLS`                              | `false`                        | Serve the gRPC port with TLS (SPIFFE mTLS when `spiffe.enabled`), requires `tls.enabled`           |
+| `service.grpcTLS`                              | `false`                        | Serve the gRPC port with TLS (SPIFFE mTLS when `spiffe.enabled`), requires `tls.enabled` and `service.grpcPort` |
 | `service.nodePort`                             | `31198`                        | NodePort for the HTTP endpoint                                                                     |
 | `service.trafficDistribution`                  | `""`                           | Traffic distribution strategy                                                                      |
 | `service.additionalLabels`                     | `{}`                           | Additional labels to add to the service                                                            |
@@ -145,10 +149,11 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `hpa.memory`                                   | `None`                         | Target memory usage per pod                                                                        |
 | `hpa.requests`                                 | `None`                         | Target HTTP requests per second per pod                                                            |
 | `serviceAccount.enabled`                       | `false`                        | Whether a service account should be created                                                        |
-| `serviceAccount.name`                          | `None`                         | The name of the service account to use, if not set a name is generated using the fullname template |
+| `serviceAccount.name`                          | `None`                         | The service account to use, if not set the fullname when enabled and `default` otherwise           |
 | `serviceAccount.imagePullSecrets`              | `[]`                           | List of image pull secrets if pulling from private registries                                      |
-| `securityContext`                              | `{}`                           | The security context to be set on the podinfo container                                            |
-| `podSecurityContext`                           | `{}`                           | The security context to be set on the pod                                                          |
+| `dataVolume`                                   | `{}`                           | Volume source of `/data`, where podinfo stores its data, an `emptyDir` when empty                  |
+| `securityContext`                              | `{}`                           | The security context of the podinfo, hook job and test containers                                  |
+| `podSecurityContext`                           | `{}`                           | The security context of the podinfo, hook and test pods, `runAsNonRoot` requires `runAsUser: 100`  |
 | `podAnnotations`                               | `{}`                           | Pod annotations                                                                                    |
 | `serviceMonitor.enabled`                       | `false`                        | Whether a Prometheus Operator service monitor should be created                                    |
 | `serviceMonitor.interval`                      | `15s`                          | Prometheus scraping interval                                                                       |
@@ -164,8 +169,8 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `httpRoute.annotations`                        | `{}`                           | HTTPRoute annotations                                                                              |
 | `httpRoute.parentRefs`                         | `[{name: gateway, sectionName: http}]` | Gateways that this route is attached to                                                             |
 | `httpRoute.hostnames`                          | `["podinfo.local"]`            | Hostnames matching HTTP header                                                                     |
-| `httpRoute.rules`                              | `[{matches: [{path: /}]}]`     | List of rules and filters applied                                                                   |
-| `grpcRoute.enabled`                            | `false`                        | Enables Gateway API GRPCRoute                                                                      |
+| `httpRoute.rules`                              | `[{matches: [{path: {type: PathPrefix, value: /}}]}]` | List of rules and filters applied                                                                   |
+| `grpcRoute.enabled`                            | `false`                        | Enables Gateway API GRPCRoute, requires `service.grpcPort`                                         |
 | `grpcRoute.additionalLabels`                   | `{}`                           | Add additional labels to the GRPCRoute                                                             |
 | `grpcRoute.annotations`                        | `{}`                           | GRPCRoute annotations                                                                              |
 | `grpcRoute.parentRefs`                         | `[{name: gateway, sectionName: http}]` | Gateways that this route is attached to                                                             |
