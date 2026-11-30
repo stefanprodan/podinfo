@@ -394,10 +394,8 @@ func (s *Server) metricsMux() http.Handler {
 	serveMux := http.NewServeMux()
 	serveMux.Handle("/debug/pprof/", pprofHandler())
 	serveMux.Handle("/metrics", s.metrics.metricsHandler())
-	serveMux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("OK"))
-	})
+	serveMux.HandleFunc("GET /healthz", s.healthzHandler)
+	serveMux.HandleFunc("GET /readyz", s.readyzHandler)
 	return serveMux
 }
 

@@ -7,8 +7,8 @@
 * `GET /api/pod` returns the runtime information, with the same `node`, the environment variables and the request headers of one pod, with secret values masked, polled by the web UI while its spec sheet is open
 * `GET /version` prints podinfo version and git commit hash
 * `GET /metrics` returns HTTP requests duration and Go runtime metrics
-* `GET /healthz` used by Kubernetes liveness probe
-* `GET /readyz` used by Kubernetes readiness probe
+* `GET /healthz` used by Kubernetes liveness probe, also on the metrics port without the `--prefix`
+* `GET /readyz` used by Kubernetes readiness probe, also on the metrics port without the `--prefix`
 * `POST /readyz/enable` signals the Kubernetes LB that this instance is ready to receive traffic
 * `POST /readyz/disable` signals the Kubernetes LB to stop sending requests to this instance
 * `POST /fault_injection/enable` makes this instance respond with HTTP 500 to the HTTP API and with gRPC `Internal` to the gRPC API (see [faults](#faults) for what stays healthy), for testing client-side circuit breakers and outlier detection against a single failing replica
