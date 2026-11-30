@@ -23,13 +23,18 @@ spec:
   # container. The deadline fails the test instead of retrying forever.
   restartPolicy: OnFailure
   activeDeadlineSeconds: 180
-  securityContext:
-    runAsUser: 1000
-    runAsGroup: 1000
-    runAsNonRoot: true
+  # The client reads the key written by the init container, both run as the same user.
+  {{- $podSecurityContext := dict "runAsUser" 1000 "runAsGroup" 1000 "runAsNonRoot" true }}
+  {{- range $key, $value := .Values.podSecurityContext }}
+  {{- $_ := set $podSecurityContext $key $value }}
+  {{- end }}
+  securityContext: {{ toYaml $podSecurityContext | nindent 4 }}
   initContainers:
     - name: fetch-svid
       image: ghcr.io/spiffe/spire-agent:1.15.3
+      {{- with .Values.securityContext }}
+      securityContext: {{ toYaml . | nindent 8 }}
+      {{- end }}
       command:
         - /opt/spire/bin/spire-agent
         - api
@@ -49,6 +54,9 @@ spec:
     - name: client
       image: {{ include "podinfo.image" . | quote }}
       imagePullPolicy: {{ .Values.image.pullPolicy }}
+      {{- with .Values.securityContext }}
+      securityContext: {{ toYaml . | nindent 8 }}
+      {{- end }}
       command:
         - sh
         - -c

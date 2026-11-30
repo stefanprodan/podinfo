@@ -261,6 +261,10 @@ redis:
   imagePullSecrets: []
   # the volume source of the Redis data directory, an emptyDir when empty
   dataVolume: {} # @schema additionalProperties: true
+  # set the Redis container security context
+  securityContext: {} # @schema additionalProperties: true
+  # set the Redis pod security context
+  podSecurityContext: {} # @schema additionalProperties: true
   # serve Redis over mutual TLS, podinfo presents a client certificate (cert-manager required)
   tls:
     enabled: false
@@ -283,10 +287,10 @@ dataVolume: {} # @schema additionalProperties: true
   # emptyDir:
   #   sizeLimit: 1Gi
 
-# set container security context
+# set the container security context of podinfo, the hook jobs and the test pods
 securityContext: {} # @schema additionalProperties: true
 
-# set pod security context
+# set the pod security context of podinfo, the hook jobs and the test pods
 podSecurityContext: {} # @schema additionalProperties: true
 
 # -- Expose the service via Kubernetes Ingress

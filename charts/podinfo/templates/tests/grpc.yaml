@@ -16,10 +16,16 @@ spec:
   {{- with .Values.image.pullSecrets }}
   imagePullSecrets: {{ toYaml . | nindent 4 }}
   {{- end }}
+  {{- with .Values.podSecurityContext }}
+  securityContext: {{ toYaml . | nindent 4 }}
+  {{- end }}
   containers:
     - name: podcli
       image: {{ include "podinfo.image" . | quote }}
       imagePullPolicy: {{ .Values.image.pullPolicy }}
+      {{- with .Values.securityContext }}
+      securityContext: {{ toYaml . | nindent 8 }}
+      {{- end }}
       command: ["podcli", "check", "grpc", "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.grpcPort }}"{{ if .Values.service.grpcTLS }}, "--tls", "--insecure-skip-verify"{{ end }}]
   restartPolicy: Never
 {{- end }}

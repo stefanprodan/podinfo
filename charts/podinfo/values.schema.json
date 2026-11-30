@@ -886,8 +886,16 @@
         "imagePullSecrets": {
           "type": "array"
         },
+        "podSecurityContext": {
+          "type": "object",
+          "additionalProperties": true
+        },
         "repository": {
           "type": "string"
+        },
+        "securityContext": {
+          "type": "object",
+          "additionalProperties": true
         },
         "tag": {
           "type": [
