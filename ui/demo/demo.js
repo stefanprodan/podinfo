@@ -37,6 +37,7 @@ function info() {
   host = pods[Math.floor(Math.random() * pods.length)];
   return {
     hostname: host,
+    node: "kind-worker",
     version: next ? "7.0.1" : "7.0.0",
     revision: next
       ? "a4e2c7d9f1b3586e0c2d4f6a8b1c3e5d7f9a2b4c"

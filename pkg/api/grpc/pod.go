@@ -34,6 +34,7 @@ func (s *podServer) Pod(ctx context.Context, _ *pb.PodRequest) (*pb.PodResponse,
 
 	return &pb.PodResponse{
 		Hostname:     s.config.Hostname,
+		Node:         s.config.NodeName,
 		Version:      version.VERSION,
 		Revision:     version.REVISION,
 		Goos:         runtime.GOOS,

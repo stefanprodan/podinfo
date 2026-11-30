@@ -21,6 +21,7 @@ message PodResponse {
   string num_cpu = 8;
   map<string, string> env = 9;
   map<string, Values> headers = 10;
+  string node = 11;
 }
 
 service PodService {

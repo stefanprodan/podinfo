@@ -46,6 +46,9 @@ func TestGrpcPod(t *testing.T) {
 	if res.GetHostname() != "localhost" {
 		t.Errorf("hostname = %q, want %q", res.GetHostname(), "localhost")
 	}
+	if res.GetNode() != "node-1" {
+		t.Errorf("node = %q, want %q", res.GetNode(), "node-1")
+	}
 	if res.GetRuntime() == "" || res.GetNumCpu() == "" {
 		t.Errorf("runtime fields missing: %v", res)
 	}

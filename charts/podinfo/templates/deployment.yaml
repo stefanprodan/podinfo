@@ -200,6 +200,16 @@ spec:
           - name: PODINFO_BACKEND_URL
             value: {{ quote .Values.backend }}
           {{- end }}
+          {{- $envNames := list }}
+          {{- range .Values.extraEnvs }}
+          {{- $envNames = append $envNames .name }}
+          {{- end }}
+          {{- if not (has "PODINFO_NODE_NAME" $envNames) }}
+          - name: PODINFO_NODE_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+          {{- end }}
           {{- if .Values.otel.enabled }}
           {{- include "podinfo.otelEnv" . | nindent 10 }}
           {{- end }}

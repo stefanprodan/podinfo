@@ -18,6 +18,7 @@ message InfoResponse {
   string runtime = 9;
   string numgoroutine = 10;
   string numcpu = 11;
+  string node = 12;
 }
 
 service InfoService {

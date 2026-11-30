@@ -48,6 +48,8 @@ helm upgrade --install --wait podinfo ./charts/podinfo \
 
 helm test podinfo --logs
 
+kubectl exec deploy/podinfo --namespace=default -- curl -sSf http://localhost:9898/api/info | grep '"node": "[^"]'
+
 kubectl exec deploy/podinfo --namespace=default -- curl -sSf http://localhost:9898/.well-known/jwks.json | grep '"crv": "P-256"'
 
 helm upgrade --install --wait valkey valkey \

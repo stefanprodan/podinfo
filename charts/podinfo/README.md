@@ -133,7 +133,7 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `spiffe.backendMTLS`                           | `false`                        | Call the `https` and `grpcs` backends with SPIFFE mTLS                                             |
 | `spiffe.backendIDs`                            | `[]`                           | Server SPIFFE IDs accepted from the backends, when empty any ID in the trust domain is accepted    |
 | `extraArgs`                                    | `[]`                           | Additional command line arguments to pass to podinfo container                                     |
-| `extraEnvs`                                    | `[]`                           | Extra environment variables for the podinfo container; an `OTEL_*` variable replaces the generated one |
+| `extraEnvs`                                    | `[]`                           | Extra environment variables for the podinfo container; an `OTEL_*` variable or `PODINFO_NODE_NAME` replaces the generated one |
 | `otel.enabled`                                 | `false`                        | Export traces, metrics and logs over OTLP                                                          |
 | `otel.endpoint`                                | `""`                           | OTLP endpoint, e.g. `http://otel-collector:4318`, required when `otel.enabled`                     |
 | `otel.protocol`                                | `""`                           | OTLP protocol, `http/protobuf` (port 4318) when unset or `grpc` (port 4317)                        |

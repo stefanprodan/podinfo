@@ -16,6 +16,7 @@ func NewMockGrpcServer() *Server {
 		UIColor:     "blue",
 		UIMessage:   "Greetings",
 		Hostname:    "localhost",
+		NodeName:    "node-1",
 	}
 
 	logger, _ := zap.NewDevelopment()

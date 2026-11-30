@@ -56,6 +56,10 @@ func TestGrpcInfo(t *testing.T) {
 		t.Errorf("Info returned type %T, want %T", err, status.Error)
 	}
 
+	if res.GetNode() != "node-1" {
+		t.Errorf("node = %q, want %q", res.GetNode(), "node-1")
+	}
+
 	expected := ".*color.*blue.*"
 	r := regexp.MustCompile(expected)
 	if !r.MatchString(res.String()) {

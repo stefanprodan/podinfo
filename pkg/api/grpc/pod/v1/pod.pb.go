@@ -113,6 +113,7 @@ type PodResponse struct {
 	NumCpu        string                 `protobuf:"bytes,8,opt,name=num_cpu,json=numCpu,proto3" json:"num_cpu,omitempty"`
 	Env           map[string]string      `protobuf:"bytes,9,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	Headers       map[string]*Values     `protobuf:"bytes,10,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Node          string                 `protobuf:"bytes,11,opt,name=node,proto3" json:"node,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -217,6 +218,13 @@ func (x *PodResponse) GetHeaders() map[string]*Values {
 	return nil
 }
 
+func (x *PodResponse) GetNode() string {
+	if x != nil {
+		return x.Node
+	}
+	return ""
+}
+
 var File_pod_v1_pod_proto protoreflect.FileDescriptor
 
 const file_pod_v1_pod_proto_rawDesc = "" +
@@ -225,7 +233,7 @@ const file_pod_v1_pod_proto_rawDesc = "" +
 	"\n" +
 	"PodRequest\" \n" +
 	"\x06Values\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\tR\x06values\"\xd3\x03\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\"\xe7\x03\n" +
 	"\vPodResponse\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1a\n" +
@@ -237,7 +245,8 @@ const file_pod_v1_pod_proto_rawDesc = "" +
 	"\anum_cpu\x18\b \x01(\tR\x06numCpu\x12.\n" +
 	"\x03env\x18\t \x03(\v2\x1c.pod.v1.PodResponse.EnvEntryR\x03env\x12:\n" +
 	"\aheaders\x18\n" +
-	" \x03(\v2 .pod.v1.PodResponse.HeadersEntryR\aheaders\x1a6\n" +
+	" \x03(\v2 .pod.v1.PodResponse.HeadersEntryR\aheaders\x12\x12\n" +
+	"\x04node\x18\v \x01(\tR\x04node\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aJ\n" +
