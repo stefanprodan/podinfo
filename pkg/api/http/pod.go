@@ -22,6 +22,7 @@ import (
 func (s *Server) podHandler(w http.ResponseWriter, r *http.Request) {
 	s.JSONResponse(w, r, PodResponse{
 		Hostname:     s.config.Hostname,
+		Node:         s.config.NodeName,
 		Version:      version.VERSION,
 		Revision:     version.REVISION,
 		GOOS:         runtime.GOOS,
@@ -38,6 +39,7 @@ func (s *Server) podHandler(w http.ResponseWriter, r *http.Request) {
 // environment and the request headers, with secrets masked.
 type PodResponse struct {
 	Hostname     string              `json:"hostname"`
+	Node         string              `json:"node,omitempty"`
 	Version      string              `json:"version"`
 	Revision     string              `json:"revision"`
 	GOOS         string              `json:"goos"`

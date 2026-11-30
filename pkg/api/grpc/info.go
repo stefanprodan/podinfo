@@ -20,6 +20,7 @@ type infoServer struct {
 func (s *infoServer) Info(_ context.Context, _ *pb.InfoRequest) (*pb.InfoResponse, error) {
 	return &pb.InfoResponse{
 		Hostname:     s.config.Hostname,
+		Node:         s.config.NodeName,
 		Version:      version.VERSION,
 		Revision:     version.REVISION,
 		Color:        s.config.UIColor,

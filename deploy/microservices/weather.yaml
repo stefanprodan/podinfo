@@ -48,6 +48,10 @@ spec:
           env:
             - name: OTEL_SERVICE_NAME
               value: weather
+            - name: PODINFO_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
           ports:
             - name: http
               containerPort: 9898

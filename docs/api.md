@@ -3,8 +3,8 @@
 ## HTTP API
 
 * `GET /` serves the web UI to browsers and prints the runtime information to other clients
-* `GET /api/info` returns the runtime information as JSON, polled by the web UI
-* `GET /api/pod` returns the runtime information, the environment variables and the request headers of one pod, with secret values masked, polled by the web UI while its spec sheet is open
+* `GET /api/info` returns the runtime information as JSON, with the Kubernetes `node` when `--node-name` or `PODINFO_NODE_NAME` is set, polled by the web UI
+* `GET /api/pod` returns the runtime information, with the same `node`, the environment variables and the request headers of one pod, with secret values masked, polled by the web UI while its spec sheet is open
 * `GET /version` prints podinfo version and git commit hash
 * `GET /metrics` returns HTTP requests duration and Go runtime metrics
 * `GET /healthz` used by Kubernetes liveness probe
@@ -48,8 +48,8 @@ Errors are returned with their HTTP status code and a JSON body with the `code` 
 * `/delay.v1.DelayService/Delay` returns a successful response after the given seconds in the body of gRPC request
 * `/env.v1.EnvService/Env` returns environment variables as a JSON array, with secret values masked
 * `/header.v1.HeaderService/Header` returns the headers present in the gRPC request, with credential values masked, plus `x-spiffe-id` for SPIFFE mTLS clients. Any custom header can also be given as a part of request and that can be returned using this API
-* `/info.v1.InfoService/Info` returns the runtime information
-* `/pod.v1.PodService/Pod` returns the runtime information, the environment variables and the request metadata of one pod, with secret values masked, plus `x-spiffe-id` for SPIFFE mTLS clients
+* `/info.v1.InfoService/Info` returns the runtime information, with the same `node` as over HTTP
+* `/pod.v1.PodService/Pod` returns the runtime information, with the same `node`, the environment variables and the request metadata of one pod, with secret values masked, plus `x-spiffe-id` for SPIFFE mTLS clients
 * `/panic.v1.PanicService/Panic` crashes the process
 * `/status.v1.StatusService/Status` returns the gRPC Status code given in the request body
 * `/store.v1.StoreService/Write` writes the content to disk at /data/hash and returns the SHA1 hash of the content

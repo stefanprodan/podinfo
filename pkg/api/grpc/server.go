@@ -72,6 +72,7 @@ type Config struct {
 	SPIFFEBackendIDs  []string      `mapstructure:"spiffe-backend-ids"`
 	Host              string        `mapstructure:"host"`
 	Hostname          string        `mapstructure:"hostname"`
+	NodeName          string        `mapstructure:"node-name"`
 	UILogo            string        `mapstructure:"ui-logo"`
 	UIMessage         string        `mapstructure:"ui-message"`
 	UIColor           string        `mapstructure:"ui-color"`

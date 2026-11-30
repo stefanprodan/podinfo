@@ -64,6 +64,7 @@ type Config struct {
 	SecurePort            string        `mapstructure:"secure-port"`
 	PortMetrics           int           `mapstructure:"port-metrics"`
 	Hostname              string        `mapstructure:"hostname"`
+	NodeName              string        `mapstructure:"node-name"`
 	H2C                   bool          `mapstructure:"h2c"`
 	RandomDelay           bool          `mapstructure:"random-delay"`
 	RandomDelayUnit       string        `mapstructure:"random-delay-unit"`

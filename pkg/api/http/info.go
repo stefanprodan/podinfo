@@ -22,6 +22,7 @@ import (
 func (s *Server) infoHandler(w http.ResponseWriter, r *http.Request) {
 	data := RuntimeResponse{
 		Hostname:     s.config.Hostname,
+		Node:         s.config.NodeName,
 		Version:      version.VERSION,
 		Revision:     version.REVISION,
 		Logo:         s.config.UILogo,
@@ -41,6 +42,7 @@ func (s *Server) infoHandler(w http.ResponseWriter, r *http.Request) {
 // browsers.
 type RuntimeResponse struct {
 	Hostname     string `json:"hostname"`
+	Node         string `json:"node,omitempty"`
 	Version      string `json:"version"`
 	Revision     string `json:"revision"`
 	Color        string `json:"color"`

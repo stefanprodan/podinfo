@@ -1576,6 +1576,9 @@
                 "hostname": {
                     "type": "string"
                 },
+                "node": {
+                    "type": "string"
+                },
                 "num_cpu": {
                     "type": "string"
                 },
@@ -1612,6 +1615,9 @@
                     "type": "string"
                 },
                 "message": {
+                    "type": "string"
+                },
+                "node": {
                     "type": "string"
                 },
                 "num_cpu": {

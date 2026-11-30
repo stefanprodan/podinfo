@@ -70,6 +70,7 @@ type InfoResponse struct {
 	Runtime       string                 `protobuf:"bytes,9,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	Numgoroutine  string                 `protobuf:"bytes,10,opt,name=numgoroutine,proto3" json:"numgoroutine,omitempty"`
 	Numcpu        string                 `protobuf:"bytes,11,opt,name=numcpu,proto3" json:"numcpu,omitempty"`
+	Node          string                 `protobuf:"bytes,12,opt,name=node,proto3" json:"node,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -181,12 +182,19 @@ func (x *InfoResponse) GetNumcpu() string {
 	return ""
 }
 
+func (x *InfoResponse) GetNode() string {
+	if x != nil {
+		return x.Node
+	}
+	return ""
+}
+
 var File_info_v1_info_proto protoreflect.FileDescriptor
 
 const file_info_v1_info_proto_rawDesc = "" +
 	"\n" +
 	"\x12info/v1/info.proto\x12\ainfo.v1\"\r\n" +
-	"\vInfoRequest\"\xa6\x02\n" +
+	"\vInfoRequest\"\xba\x02\n" +
 	"\fInfoResponse\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1a\n" +
@@ -199,7 +207,8 @@ const file_info_v1_info_proto_rawDesc = "" +
 	"\aruntime\x18\t \x01(\tR\aruntime\x12\"\n" +
 	"\fnumgoroutine\x18\n" +
 	" \x01(\tR\fnumgoroutine\x12\x16\n" +
-	"\x06numcpu\x18\v \x01(\tR\x06numcpu2D\n" +
+	"\x06numcpu\x18\v \x01(\tR\x06numcpu\x12\x12\n" +
+	"\x04node\x18\f \x01(\tR\x04node2D\n" +
 	"\vInfoService\x125\n" +
 	"\x04Info\x12\x14.info.v1.InfoRequest\x1a\x15.info.v1.InfoResponse\"\x00B=Z;github.com/stefanprodan/podinfo/pkg/api/grpc/info/v1;infov1b\x06proto3"
 

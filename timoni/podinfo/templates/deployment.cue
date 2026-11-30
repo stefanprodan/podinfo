@@ -16,11 +16,13 @@ import (
 	_cacheCert: _config.caching.enabled && _config.caching.cert != _|_
 	_jwtKey:    _config.jwt.existingSecret != _|_
 
+	// The names of the variables set in env, which replace the generated ones.
+	_envNames: [if _config.env != _|_ for e in _config.env {e.name}]
+
 	// The OpenTelemetry variables, except the ones set in env; the
 	// Kubernetes resource attributes are set from the downward API.
 	_otelEnv: *[] | [...corev1.#EnvVar]
 	if _config.otel.enabled {
-		let overrides = [if _config.env != _|_ for e in _config.env {e.name}]
 		let attributes = {
 			let k8s = {
 				"k8s.namespace.name":  _config.metadata.namespace
@@ -77,7 +79,7 @@ import (
 				name:  "OTEL_RESOURCE_ATTRIBUTES"
 				value: strings.Join([for k in list.SortStrings([for k, _ in attributes {k}]) {"\(k)=\(attributes[k])"}], ",")
 			},
-		] if !list.Contains(overrides, e.name) {e}]
+		] if !list.Contains(_envNames, e.name) {e}]
 	}
 
 	// The affinity rules generated from the affinity values;
@@ -229,6 +231,12 @@ import (
 								{
 									name:  "PODINFO_GRPC_BACKEND_URL"
 									value: _config.ui.grpcBackend
+								}
+							},
+							if !list.Contains(_envNames, "PODINFO_NODE_NAME") {
+								{
+									name: "PODINFO_NODE_NAME"
+									valueFrom: fieldRef: fieldPath: "spec.nodeName"
 								}
 							},
 							for e in _otelEnv {e},

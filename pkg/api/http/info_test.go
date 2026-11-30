@@ -4,6 +4,8 @@
 package http
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -32,5 +34,27 @@ func TestInfoHandler(t *testing.T) {
 	if !r.MatchString(rr.Body.String()) {
 		t.Fatalf("handler returned unexpected body:\ngot \n%v \nwant \n%s",
 			rr.Body.String(), expected)
+	}
+}
+
+func TestNodeName(t *testing.T) {
+	for _, node := range []string{"", "node-1"} {
+		srv := NewMockServer()
+		srv.config.NodeName = node
+		for name, handler := range map[string]http.HandlerFunc{"info": srv.infoHandler, "pod": srv.podHandler} {
+			t.Run(fmt.Sprintf("%s %q", name, node), func(t *testing.T) {
+				rr := httptest.NewRecorder()
+				handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/"+name, nil))
+
+				var body map[string]any
+				if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil {
+					t.Fatal(err)
+				}
+				got, ok := body["node"]
+				if ok != (node != "") || (ok && got != node) {
+					t.Errorf("got node %v, present %v, want %q, left out when empty", got, ok, node)
+				}
+			})
+		}
 	}
 }

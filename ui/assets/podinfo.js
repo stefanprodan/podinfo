@@ -267,6 +267,7 @@ function renderSheet(info, revision) {
   stamp.setAttribute("aria-label", `Version ${info.version}`);
   const rows = [
     { key: "Revision", value: revision.slice(0, 12), full: revision },
+    { key: "Node", value: info.node },
     { key: "Runtime", value: info.runtime },
     {
       key: "Platform",

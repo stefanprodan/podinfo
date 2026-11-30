@@ -144,7 +144,7 @@ seccomp profile.
 | `strategy` | `appsv1.#DeploymentStrategy` | `RollingUpdate` with `maxUnavailable: 50%` | Rollout strategy |
 | `logLevel` | `string` | `info` | Log level: `debug`, `info`, `warn` or `error` |
 | `extraArgs` | `[...string]` | `[]` | Extra command line arguments appended to the podinfo command |
-| `env` | `[...corev1.#EnvVar]` | unset | Extra environment variables of the podinfo container |
+| `env` | `[...corev1.#EnvVar]` | unset | Extra environment variables of the podinfo container; an `OTEL_*` variable or `PODINFO_NODE_NAME` replaces the generated one |
 | `envFrom` | `[...corev1.#EnvFromSource]` | unset | Secrets and ConfigMaps loaded as environment variables, e.g. the cache credentials |
 | `resources` | `timoniv1.#ResourceRequirements` | `10m` CPU, `32Mi` memory requests | Container resource requirements |
 | `securityContext` | `corev1.#SecurityContext` | hardened | Container security context; defaults: no privilege escalation, read-only rootfs, all capabilities dropped (the pod identity comes from `podSecurityContext`) |

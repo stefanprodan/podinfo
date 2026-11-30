@@ -61,6 +61,7 @@ func main() {
 	fs.StringSlice("spiffe-backend-ids", []string{}, "SPIFFE IDs accepted from https and grpcs backends; requires --spiffe-backend-mtls; when empty, any ID in the server's trust domain is accepted")
 	fs.String("artifact-path", "./kustomize", "directory served as a tar.gz at /artifact; empty disables the route")
 	fs.String("config", "config.yaml", "config file name")
+	fs.String("node-name", "", "name of the Kubernetes node the pod runs on, left out of the API responses when empty")
 	fs.String("ui-path", "", "deprecated, directory with an index.html page that replaces the embedded UI")
 	fs.String("ui-logo", "", "UI logo URL, defaults to the embedded image")
 	fs.String("ui-color", "#1f4e8c", "UI color")
