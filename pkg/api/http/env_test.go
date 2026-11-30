@@ -6,37 +6,11 @@ package http
 import (
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 )
 
 func TestEnvHandler(t *testing.T) {
-	req, err := http.NewRequest(http.MethodGet, "/api/env", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	rr := httptest.NewRecorder()
-	srv := NewMockServer()
-	handler := http.HandlerFunc(srv.infoHandler)
-
-	handler.ServeHTTP(rr, req)
-
-	if status := rr.Code; status != http.StatusOK {
-		t.Errorf("handler returned wrong status code: got %v want %v",
-			status, http.StatusOK)
-	}
-
-	expected := ".*hostname.*"
-	r := regexp.MustCompile(expected)
-	if !r.MatchString(rr.Body.String()) {
-		t.Fatalf("handler returned unexpected body:\ngot \n%v \nwant \n%s",
-			rr.Body.String(), expected)
-	}
-}
-
-func TestEnvHandler_Actual(t *testing.T) {
 	t.Setenv("PODINFO_CACHE_PASSWORD", "s3cret-value")
 	srv := NewMockServer()
 	req, _ := http.NewRequest(http.MethodGet, "/env", nil)
