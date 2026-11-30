@@ -19,7 +19,7 @@
 * `POST /echo` and `POST /api/echo` echo the posted content with `202`, or with `--backend-url` call every backend and return the [call graph](#echo-call-graph) with `200`; without backends the content is logged at debug level
 * `GET/POST /env` returns the environment variables as a JSON array, with secret values masked
 * `GET/POST /headers` returns a JSON with the request HTTP headers, with credential values masked, plus `X-Spiffe-Id` for SPIFFE mTLS clients
-* `GET /delay/{seconds}` waits for the specified period
+* `GET /delay/{seconds}` waits for the specified period, which can exceed `--http-server-timeout`
 * `POST /token` issues a JWT token for the subject in the plain-text body, valid for one minute `JWT=$(curl -sd 'alice' podinfo:9898/token | jq -r .token)`; a JSON body sets the `sub`, `aud`, `ttl` and `claims` `curl -H 'Content-Type: application/json' -d '{"sub":"alice","aud":["backend"],"ttl":"30s","claims":{"role":"admin"}}' podinfo:9898/token`
 * `GET /token/validate` validates the JWT token and returns its claims `curl -H "Authorization: Bearer $JWT" podinfo:9898/token/validate`, the `aud` and `claim` parameters require an audience and claims `/token/validate?aud=backend&claim=role:admin`
 * `GET/HEAD /.well-known/jwks.json` returns the public keys that validate the JWT tokens as a JSON Web Key Set, with no keys when the tokens are signed with an HMAC key
@@ -31,7 +31,7 @@
 * `GET /store/{hash}` returns the content of the file /data/hash if it exists
 * `GET/HEAD /artifact` returns the files from `--artifact-path` (default `./kustomize`) as a tar.gz, with the sha256 digest in the `X-Artifact-Digest` header
 * `GET /ws/echo` echos content via websockets `podcli ws ws://localhost:9898/ws/echo`
-* `GET /chunked/{seconds}` uses `transfer-encoding` type `chunked` to give a partial response and then waits for the specified period
+* `GET /chunked/{seconds}` uses `transfer-encoding` type `chunked` to give a partial response and then waits for the specified period, which can exceed `--http-server-timeout`
 * `GET /swagger/` serves the Swagger UI
 * `GET/HEAD /swagger.json` returns the Swagger 2.0 spec, used for Linkerd service profiling and Gloo routes discovery
 

@@ -79,12 +79,26 @@ func (s *Server) delayHandler(w http.ResponseWriter, r *http.Request) {
 	if !s.drainBody(w, r) {
 		return
 	}
+	s.extendDeadlines(w, delay)
 	if !wait(r.Context(), delay) {
 		s.ErrorResponse(w, r, "client closed request", statusClientClosedRequest)
 		return
 	}
 
 	s.JSONResponse(w, r, map[string]int{"delay": delay})
+}
+
+// extendDeadlines moves the read and write deadlines of the connection past a
+// wait in seconds, so that the server timeout counts from the end of the wait.
+func (s *Server) extendDeadlines(w http.ResponseWriter, seconds int) {
+	if s.config.HTTPServerTimeout <= 0 {
+		return
+	}
+	delay := max(time.Duration(seconds)*time.Second, 0)
+	deadline := time.Now().Add(delay).Add(s.config.HTTPServerTimeout)
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(deadline)
+	_ = rc.SetWriteDeadline(deadline)
 }
 
 // drainBody reads the request body to the end, so the server notices a
