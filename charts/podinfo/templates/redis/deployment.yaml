@@ -80,6 +80,12 @@ spec:
               name: tls
               readOnly: true
             {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{ toYaml . | nindent 8 }}
+      {{- end }}
       volumes:
         - name: data
           {{- with .Values.redis.dataVolume }}

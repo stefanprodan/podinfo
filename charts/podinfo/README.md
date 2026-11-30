@@ -152,6 +152,8 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `serviceAccount.name`                          | `None`                         | The service account to use, if not set the fullname when enabled and `default` otherwise           |
 | `serviceAccount.imagePullSecrets`              | `[]`                           | List of image pull secrets if pulling from private registries                                      |
 | `dataVolume`                                   | `{}`                           | Volume source of `/data`, where podinfo stores its data, an `emptyDir` when empty                  |
+| `extraVolumes`                                 | `[]`                           | Extra volumes of the podinfo pod                                                                   |
+| `extraVolumeMounts`                            | `[]`                           | Extra volume mounts of the podinfo container                                                       |
 | `securityContext`                              | `{}`                           | The security context of the podinfo, hook job and test containers                                  |
 | `podSecurityContext`                           | `{}`                           | The security context of the podinfo, hook and test pods, `runAsNonRoot` requires `runAsUser: 100`  |
 | `podAnnotations`                               | `{}`                           | Pod annotations                                                                                    |
@@ -185,8 +187,8 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `resources.requests.memory`                    | `16Mi`                         | Pod memory request                                                                                 |
 | `resources.limits.cpu`                         | `None`                         | Pod CPU limit                                                                                      |
 | `resources.limits.memory`                      | `None`                         | Pod memory limit                                                                                   |
-| `nodeSelector`                                 | `{}`                           | Node labels for pod assignment                                                                     |
-| `tolerations`                                  | `[]`                           | List of node taints to tolerate                                                                    |
+| `nodeSelector`                                 | `{}`                           | Node labels for the podinfo and Redis pod assignment                                               |
+| `tolerations`                                  | `[]`                           | List of node taints that podinfo and Redis tolerate                                                |
 | `affinity`                                     | `{}`                           | Node/pod affinities                                                                                 |
 | `topologySpreadConstraints`                    | `[]`                           | Pod topology spread constraints                                                                     |
 | `podDisruptionBudget`                          | `{}`                           | PodDisruptionBudget spec, e.g. `maxUnavailable: 1`, applied when `replicaCount` is greater than 1   |

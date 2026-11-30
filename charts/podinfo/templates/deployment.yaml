@@ -283,6 +283,9 @@ spec:
           volumeMounts:
           - name: data
             mountPath: /data
+          {{- with .Values.extraVolumeMounts }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
           {{- if .Values.spiffe.enabled }}
           - name: spiffe-workload-api
             mountPath: {{ include "podinfo.spiffeSocketDir" . }}
@@ -335,6 +338,9 @@ spec:
         {{- else }}
         emptyDir: {}
         {{- end }}
+      {{- with .Values.extraVolumes }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
       {{- if .Values.spiffe.enabled }}
       - name: spiffe-workload-api
         csi:

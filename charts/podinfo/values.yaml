@@ -292,6 +292,18 @@ dataVolume: {} # @schema additionalProperties: true
   # emptyDir:
   #   sizeLimit: 1Gi
 
+# extra volumes of the podinfo pod
+extraVolumes: []
+#  - name: config
+#    configMap:
+#      name: podinfo-config
+
+# extra volume mounts of the podinfo container
+extraVolumeMounts: []
+#  - name: config
+#    mountPath: /config
+#    readOnly: true
+
 # set the container security context of podinfo, the hook jobs and the test pods
 securityContext: {} # @schema additionalProperties: true
 
@@ -373,6 +385,7 @@ resources: # @schema skipProperties: true;additionalProperties: true
     cpu: 1m
     memory: 16Mi
 
+# the node selector and tolerations of podinfo and Redis
 nodeSelector: {} # @schema additionalProperties: true
 
 tolerations: []
