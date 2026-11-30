@@ -57,6 +57,36 @@ app.kubernetes.io/name: {{ include "podinfo.fullname" . }}
 {{- end }}
 
 {{/*
+Labels of the test pods, with a name that the podinfo selectors do not match.
+*/}}
+{{- define "podinfo.testLabels" -}}
+helm.sh/chart: {{ include "podinfo.chart" . }}
+app.kubernetes.io/name: {{ include "podinfo.fullname" . | trunc 58 | trimSuffix "-" }}-test
+{{- if .Chart.AppVersion }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- end }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}
+
+{{/*
+Format a scalar. Numbers from values files are floats, large whole ones would print in scientific notation.
+*/}}
+{{- define "podinfo.scalar" -}}
+{{- if and (kindIs "float64" .) (eq (floor .) .) -}}
+{{- printf "%.0f" . -}}
+{{- else -}}
+{{- . -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The podinfo image reference.
+*/}}
+{{- define "podinfo.image" -}}
+{{- printf "%s:%s" .Values.image.repository (include "podinfo.scalar" .Values.image.tag) }}
+{{- end }}
+
+{{/*
 Create the name of the service account to use
 */}}
 {{- define "podinfo.serviceAccountName" -}}
@@ -90,6 +120,15 @@ The directory of the SPIFFE Workload API socket, where the CSI volume is mounted
 {{- end }}
 
 {{/*
+The sampler argument as a string, where zero is a valid value.
+*/}}
+{{- define "podinfo.otelSamplerArg" -}}
+{{- if not (kindIs "invalid" .Values.otel.samplerArg) }}
+{{- toString .Values.otel.samplerArg }}
+{{- end }}
+{{- end }}
+
+{{/*
 The OpenTelemetry environment variables, except the ones set in extraEnvs.
 The Kubernetes resource attributes are set from the downward API.
 */}}
@@ -107,7 +146,7 @@ The Kubernetes resource attributes are set from the downward API.
 }}
 {{- $pairs := list }}
 {{- range $key, $value := mergeOverwrite $attributes .Values.otel.resourceAttributes }}
-{{- $pairs = append $pairs (printf "%s=%v" $key $value) }}
+{{- $pairs = append $pairs (printf "%s=%s" $key (include "podinfo.scalar" $value)) }}
 {{- end }}
 {{- $env := list
   (dict "name" "OTEL_SERVICE_NAME" "value" (default $fullname .Values.otel.serviceName))
@@ -119,8 +158,8 @@ The Kubernetes resource attributes are set from the downward API.
 {{- with .Values.otel.sampler }}
 {{- $env = append $env (dict "name" "OTEL_TRACES_SAMPLER" "value" .) }}
 {{- end }}
-{{- with .Values.otel.samplerArg }}
-{{- $env = append $env (dict "name" "OTEL_TRACES_SAMPLER_ARG" "value" (toString .)) }}
+{{- with include "podinfo.otelSamplerArg" . }}
+{{- $env = append $env (dict "name" "OTEL_TRACES_SAMPLER_ARG" "value" .) }}
 {{- end }}
 {{- $env = concat $env (list
   (dict "name" "OTEL_RESOURCE_ATTRIBUTES_POD_NAME" "valueFrom" (dict "fieldRef" (dict "fieldPath" "metadata.name")))

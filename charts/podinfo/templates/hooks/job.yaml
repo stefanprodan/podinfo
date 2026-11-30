@@ -7,27 +7,30 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: {{ template "podinfo.fullname" $ }}-{{ $hookType }}
-  namespace: {{ include "podinfo.namespace" $ }}
+  namespace: {{ include "podinfo.namespace" $ | quote }}
   labels:
     {{- include "podinfo.labels" $ | nindent 4 }}
   annotations:
     "helm.sh/hook": {{ $hookType }}
     "helm.sh/hook-delete-policy": {{ $hookConfig.job.hookDeletePolicy }}
 spec:
-  {{- if kindIs "float64" $hookConfig.job.ttlSecondsAfterFinished }}
+  {{- if not (kindIs "invalid" $hookConfig.job.ttlSecondsAfterFinished) }}
   ttlSecondsAfterFinished: {{ $hookConfig.job.ttlSecondsAfterFinished | int }}
   {{- end }}
   template:
     spec:
+      {{- with $.Values.image.pullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: job
-          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          image: {{ include "podinfo.image" $ | quote }}
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
           command:
             - sh
             - -c
             - |
-              {{- if kindIs "float64" $hookConfig.job.sleepSeconds }}
+              {{- if not (kindIs "invalid" $hookConfig.job.sleepSeconds) }}
               sleep {{ $hookConfig.job.sleepSeconds | int }}
               {{- end }}
               exit {{ $hookConfig.job.exitCode | default 0 }}

@@ -3,9 +3,9 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: {{ template "podinfo.fullname" . }}-cache-test-{{ randAlphaNum 5 | lower }}
-  namespace: {{ include "podinfo.namespace" . }}
+  namespace: {{ include "podinfo.namespace" . | quote }}
   labels:
-    {{- include "podinfo.labels" . | nindent 4 }}
+    {{- include "podinfo.testLabels" . | nindent 4 }}
   annotations:
     "helm.sh/hook": test
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
@@ -18,7 +18,7 @@ spec:
   {{- end }}
   containers:
     - name: curl
-      image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+      image: {{ include "podinfo.image" . | quote }}
       imagePullPolicy: {{ .Values.image.pullPolicy }}
       command:
         - sh
@@ -29,6 +29,6 @@ spec:
           curl -sSf -XDELETE ${PODINFO_SVC}/cache/test
       env:
       - name: PODINFO_SVC
-        value: "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.externalPort }}"
+        value: "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.externalPort }}{{ trimSuffix "/" (.Values.prefix | default "/") }}"
   restartPolicy: Never
 {{- end }}

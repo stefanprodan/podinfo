@@ -100,7 +100,7 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `service.externalPort`                         | `9898`                         | ClusterIP HTTP port                                                                                |
 | `service.grpcPort`                             | `9999`                         | ClusterIP gRPC port                                                                                |
 | `service.grpcService`                          | `podinfo`                      | gRPC service name                                                                                  |
-| `service.grpcTLS`                              | `false`                        | Serve the gRPC port with TLS (SPIFFE mTLS when `spiffe.enabled`), requires `tls.enabled`           |
+| `service.grpcTLS`                              | `false`                        | Serve the gRPC port with TLS (SPIFFE mTLS when `spiffe.enabled`), requires `tls.enabled` and `service.grpcPort` |
 | `service.nodePort`                             | `31198`                        | NodePort for the HTTP endpoint                                                                     |
 | `service.trafficDistribution`                  | `""`                           | Traffic distribution strategy                                                                      |
 | `service.additionalLabels`                     | `{}`                           | Additional labels to add to the service                                                            |
@@ -166,8 +166,8 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `httpRoute.annotations`                        | `{}`                           | HTTPRoute annotations                                                                              |
 | `httpRoute.parentRefs`                         | `[{name: gateway, sectionName: http}]` | Gateways that this route is attached to                                                             |
 | `httpRoute.hostnames`                          | `["podinfo.local"]`            | Hostnames matching HTTP header                                                                     |
-| `httpRoute.rules`                              | `[{matches: [{path: /}]}]`     | List of rules and filters applied                                                                   |
-| `grpcRoute.enabled`                            | `false`                        | Enables Gateway API GRPCRoute                                                                      |
+| `httpRoute.rules`                              | `[{matches: [{path: {type: PathPrefix, value: /}}]}]` | List of rules and filters applied                                                                   |
+| `grpcRoute.enabled`                            | `false`                        | Enables Gateway API GRPCRoute, requires `service.grpcPort`                                         |
 | `grpcRoute.additionalLabels`                   | `{}`                           | Add additional labels to the GRPCRoute                                                             |
 | `grpcRoute.annotations`                        | `{}`                           | GRPCRoute annotations                                                                              |
 | `grpcRoute.parentRefs`                         | `[{name: gateway, sectionName: http}]` | Gateways that this route is attached to                                                             |

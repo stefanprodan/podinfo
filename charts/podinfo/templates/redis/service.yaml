@@ -3,7 +3,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ template "podinfo.fullname" . }}-redis
-  namespace: {{ include "podinfo.namespace" . }}
+  namespace: {{ include "podinfo.namespace" . | quote }}
   labels:
     app: {{ template "podinfo.fullname" . }}-redis
 spec:

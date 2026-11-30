@@ -3,10 +3,9 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: {{ template "podinfo.fullname" . }}-spiffe-test-{{ randAlphaNum 5 | lower }}
-  namespace: {{ include "podinfo.namespace" . }}
+  namespace: {{ include "podinfo.namespace" . | quote }}
   labels:
-    helm.sh/chart: {{ include "podinfo.chart" . }}
-    app.kubernetes.io/name: {{ template "podinfo.fullname" . }}-spiffe-test
+    {{- include "podinfo.testLabels" . | nindent 4 }}
   annotations:
     "helm.sh/hook": test-success
     "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
@@ -48,7 +47,7 @@ spec:
           mountPath: /svid
   containers:
     - name: client
-      image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+      image: {{ include "podinfo.image" . | quote }}
       imagePullPolicy: {{ .Values.image.pullPolicy }}
       command:
         - sh
