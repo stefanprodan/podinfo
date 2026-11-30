@@ -109,6 +109,12 @@
     "extraEnvs": {
       "type": "array"
     },
+    "extraVolumeMounts": {
+      "type": "array"
+    },
+    "extraVolumes": {
+      "type": "array"
+    },
     "faults": {
       "type": "object",
       "properties": {
