@@ -35,6 +35,6 @@ spec:
           curl -sSf -XDELETE ${PODINFO_SVC}/cache/test
       env:
       - name: PODINFO_SVC
-        value: "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.externalPort }}{{ trimSuffix "/" (.Values.prefix | default "/") }}"
+        value: "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.externalPort }}{{ include "podinfo.prefix" . }}"
   restartPolicy: Never
 {{- end }}

@@ -17,14 +17,14 @@ spec:
   imagePullSecrets: {{ toYaml . | nindent 4 }}
   {{- end }}
   # The test client gets its SVID with podinfo's service account.
-  serviceAccountName: {{ template "podinfo.serviceAccountName" . }}
+  serviceAccountName: {{ include "podinfo.serviceAccountName" . | quote }}
   # The agent returns PermissionDenied until it has synced the pod's
   # registration entry, so the fetch is retried by restarting the init
   # container. The deadline fails the test instead of retrying forever.
   restartPolicy: OnFailure
   activeDeadlineSeconds: 180
   # The client reads the key written by the init container, both run as the same user.
-  {{- $podSecurityContext := dict "runAsUser" 1000 "runAsGroup" 1000 "runAsNonRoot" true }}
+  {{- $podSecurityContext := dict "runAsUser" 1000 "runAsGroup" 1000 }}
   {{- range $key, $value := .Values.podSecurityContext }}
   {{- $_ := set $podSecurityContext $key $value }}
   {{- end }}
@@ -83,7 +83,7 @@ spec:
           {{- end }}
       env:
         - name: PODINFO_SVC
-          value: "https://{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.tls.port }}{{ trimSuffix "/" (.Values.prefix | default "/") }}"
+          value: "https://{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.tls.port }}{{ include "podinfo.prefix" . }}"
         {{- if .Values.service.grpcTLS }}
         - name: PODINFO_GRPC
           value: "{{ template "podinfo.fullname" . }}.{{ include "podinfo.namespace" . }}:{{ .Values.service.grpcPort }}"

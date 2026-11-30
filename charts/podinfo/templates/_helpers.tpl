@@ -57,11 +57,21 @@ app.kubernetes.io/name: {{ include "podinfo.fullname" . }}
 {{- end }}
 
 {{/*
+The URL path prefix as normalized by podinfo, empty for the root.
+*/}}
+{{- define "podinfo.prefix" -}}
+{{- $prefix := clean (printf "/%s" (.Values.prefix | default "" | trim)) }}
+{{- if ne $prefix "/" }}
+{{- $prefix }}
+{{- end }}
+{{- end }}
+
+{{/*
 Labels of the test pods, with a name that the podinfo selectors do not match.
 */}}
 {{- define "podinfo.testLabels" -}}
 helm.sh/chart: {{ include "podinfo.chart" . }}
-app.kubernetes.io/name: {{ include "podinfo.fullname" . | trunc 58 | trimSuffix "-" }}-test
+app.kubernetes.io/name: {{ include "podinfo.fullname" . | trunc 53 | trimSuffix "-" }}-helm-test
 {{- if .Chart.AppVersion }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}

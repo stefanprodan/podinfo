@@ -74,9 +74,9 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `redis.repository`                             | `docker.io/redis`              | Redis image repository                                                                             |
 | `redis.tag`                                    | `<VERSION>`                    | Redis image tag                                                                                    |
 | `redis.imagePullSecrets`                       | `[]`                           | Redis image pull secrets                                                                           |
-| `redis.dataVolume`                             | `{}`                           | Volume source of the Redis data directory, an `emptyDir` when empty                                |
+| `redis.dataVolume`                             | `{}`                           | Volume source of the Redis data directory, an `emptyDir` when empty, the cache is not persisted    |
 | `redis.securityContext`                        | `{}`                           | The security context of the Redis container                                                        |
-| `redis.podSecurityContext`                     | `{}`                           | The security context of the Redis pod                                                              |
+| `redis.podSecurityContext`                     | `{}`                           | The security context of the Redis pod, `runAsNonRoot` requires a `runAsUser` such as `999`         |
 | `redis.tls.enabled`                            | `false`                        | Serve Redis over mutual TLS with cert-manager certificates, podinfo presents a client certificate   |
 | `redis.tls.issuerRef`                          | `{}`                           | CA issuer that signs the Redis and podinfo certificates, a CA created by the chart when empty      |
 | `redis.tls.duration`                           | `8760h`                        | Lifetime of the Redis server certificate                                                           |
@@ -152,7 +152,7 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `serviceAccount.imagePullSecrets`              | `[]`                           | List of image pull secrets if pulling from private registries                                      |
 | `dataVolume`                                   | `{}`                           | Volume source of `/data`, where podinfo stores its data, an `emptyDir` when empty                  |
 | `securityContext`                              | `{}`                           | The security context of the podinfo, hook job and test containers                                  |
-| `podSecurityContext`                           | `{}`                           | The security context of the podinfo, hook job and test pods                                        |
+| `podSecurityContext`                           | `{}`                           | The security context of the podinfo, hook and test pods, `runAsNonRoot` requires `runAsUser: 100`  |
 | `podAnnotations`                               | `{}`                           | Pod annotations                                                                                    |
 | `serviceMonitor.enabled`                       | `false`                        | Whether a Prometheus Operator service monitor should be created                                    |
 | `serviceMonitor.interval`                      | `15s`                          | Prometheus scraping interval                                                                       |

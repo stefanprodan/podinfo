@@ -19,9 +19,7 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/redis/config.yaml") . | sha256sum | quote }}
     spec:
-      {{- if .Values.serviceAccount.enabled }}
-      serviceAccountName: {{ template "podinfo.serviceAccountName" . }}
-      {{- end }}
+      serviceAccountName: {{ ternary (include "podinfo.serviceAccountName" .) "default" .Values.serviceAccount.enabled | quote }}
       {{- if .Values.redis.imagePullSecrets }}
       imagePullSecrets: {{ toYaml .Values.redis.imagePullSecrets | nindent 8 }}
       {{- end }}
@@ -71,7 +69,7 @@ spec:
               cpu: 100m
               memory: 32Mi
           volumeMounts:
-            - mountPath: /var/lib/redis
+            - mountPath: /data
               name: data
             - mountPath: /redis-config
               name: config
