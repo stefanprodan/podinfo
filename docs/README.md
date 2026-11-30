@@ -9,4 +9,5 @@
 - [JWT](jwt.md): issuing and validating tokens, signing keys and JWKS, rotation, remote issuers and Istio
 - [Microservices](microservices.md): a weather service of seven instances chained over HTTP and gRPC, with a cache and steady traffic
 - [SPIFFE mTLS](spiffe.md): X.509 SVIDs on the HTTPS and gRPC ports and for the backend calls
+- [Migrating to v7](migration-v7.md): the breaking changes from 6.x and what to do about each
 - [Maintenance](maintenance.md): updating the pinned versions and cutting a release
