@@ -47,7 +47,7 @@ func (s *Server) readyzHandler(w http.ResponseWriter, r *http.Request) {
 // @Router /readyz/enable [post]
 // @Success 202
 func (s *Server) enableReadyHandler(w http.ResponseWriter, _ *http.Request) {
-	atomic.StoreInt32(&ready, 1)
+	s.setReady(true)
 	w.WriteHeader(http.StatusAccepted)
 }
 
@@ -58,6 +58,22 @@ func (s *Server) enableReadyHandler(w http.ResponseWriter, _ *http.Request) {
 // @Router /readyz/disable [post]
 // @Success 202
 func (s *Server) disableReadyHandler(w http.ResponseWriter, _ *http.Request) {
-	atomic.StoreInt32(&ready, 0)
+	s.setReady(false)
 	w.WriteHeader(http.StatusAccepted)
+}
+
+// setReady sets the ready state and reports it to the listener, in the same
+// order when the endpoints are called concurrently.
+func (s *Server) setReady(enabled bool) {
+	s.readyMu.Lock()
+	defer s.readyMu.Unlock()
+
+	var state int32
+	if enabled {
+		state = 1
+	}
+	atomic.StoreInt32(&ready, state)
+	if s.readyListener != nil {
+		s.readyListener(enabled)
+	}
 }

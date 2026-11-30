@@ -202,6 +202,7 @@ func main() {
 		grpcSrv.SetTracker(srv.Tracker())
 		grpcSrv.SetFaultInjection(srv.FaultInjectionEnabled)
 		grpcServer, grpcHealth = grpcSrv.ListenAndServe()
+		srv.SetReadyListener(grpcSrv.SetReady)
 	}
 
 	httpServer, httpsServer, healthy, ready := srv.ListenAndServe()

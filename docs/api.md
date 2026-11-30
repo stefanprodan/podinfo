@@ -9,8 +9,8 @@
 * `GET /metrics` returns HTTP requests duration and Go runtime metrics
 * `GET /healthz` used by Kubernetes liveness probe, also on the metrics port without the `--prefix`
 * `GET /readyz` used by Kubernetes readiness probe, also on the metrics port without the `--prefix`
-* `POST /readyz/enable` signals the Kubernetes LB that this instance is ready to receive traffic
-* `POST /readyz/disable` signals the Kubernetes LB to stop sending requests to this instance
+* `POST /readyz/enable` signals the Kubernetes LB that this instance is ready to receive traffic, over gRPC health checking too
+* `POST /readyz/disable` signals the Kubernetes LB to stop sending requests to this instance, over gRPC health checking too
 * `POST /fault_injection/enable` makes this instance respond with HTTP 500 to the HTTP API and with gRPC `Internal` to the gRPC API (see [faults](#faults) for what stays healthy), for testing client-side circuit breakers and outlier detection against a single failing replica
 * `POST /fault_injection/disable` restores normal responses
 * `GET /fault_injection/status` returns the current fault injection state (`enabled` or `disabled`)
@@ -39,7 +39,7 @@ Errors are returned with their HTTP status code and a JSON body with the `code` 
 
 ## gRPC API
 
-* `/grpc.health.v1.Health/Check` health checking
+* `/grpc.health.v1.Health/Check` health checking, the liveness without a service name and the readiness with the `--grpc-service-name`
 * `/echo.v1.EchoService/Echo` echos the received content and calls `Echo` on the `--grpc-backend-url` backends, returning the [call graph](#echo-call-graph)
 * `/version.v1.VersionService/Version` returns podinfo version and Git commit hash
 * `/cache.v1.CacheService/Set` saves the value under the key in Redis or Valkey

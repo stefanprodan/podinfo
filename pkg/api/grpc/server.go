@@ -56,6 +56,7 @@ type Server struct {
 	cache          redis.UniversalClient
 	tracker        *tracker.Tracker
 	faultInjection func() bool
+	health         *health.Server
 	backends       []echoBackend
 	backendConns   []*grpc.ClientConn
 }
@@ -132,6 +133,20 @@ func (s *Server) SetFaultInjection(enabled func() bool) {
 	s.faultInjection = enabled
 }
 
+// SetReady sets the health status of the service name, which stays not
+// serving with --unhealthy and during shutdown. It does nothing before
+// ListenAndServe or without a service name.
+func (s *Server) SetReady(ready bool) {
+	if s.health == nil || s.config.ServiceName == "" {
+		return
+	}
+	status := grpc_health_v1.HealthCheckResponse_NOT_SERVING
+	if ready && !s.config.Unhealthy {
+		status = grpc_health_v1.HealthCheckResponse_SERVING
+	}
+	s.health.SetServingStatus(s.config.ServiceName, status)
+}
+
 // ListenAndServe starts the gRPC server and returns it with its health server.
 func (s *Server) ListenAndServe() (*grpc.Server, *health.Server) {
 	address := net.JoinHostPort(s.config.Host, strconv.Itoa(s.config.Port))
@@ -189,6 +204,7 @@ func (s *Server) newServer(opts ...grpc.ServerOption) (*grpc.Server, *health.Ser
 	reflection.Register(srv)
 
 	healthSrv := health.NewServer()
+	s.health = healthSrv
 	grpc_health_v1.RegisterHealthServer(srv, healthSrv)
 
 	live, ready := grpc_health_v1.HealthCheckResponse_SERVING, grpc_health_v1.HealthCheckResponse_SERVING

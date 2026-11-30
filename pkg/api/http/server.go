@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -108,6 +109,9 @@ type Server struct {
 	ui           *uiPage
 	swagger      *swaggerDocs
 	metrics      *prometheusMiddleware
+
+	readyMu       sync.Mutex
+	readyListener func(ready bool)
 }
 
 // NewServer returns a Server for config and connects to the cache when one is
@@ -415,6 +419,12 @@ type ArrayResponse []string
 
 // MapResponse names a JSON object with string values in the Swagger spec.
 type MapResponse map[string]string
+
+// SetReadyListener calls fn with the new state when /readyz/enable or
+// /readyz/disable is called. It must be set before ListenAndServe.
+func (s *Server) SetReadyListener(fn func(ready bool)) {
+	s.readyListener = fn
+}
 
 // SetKeyPair makes the HTTPS server serve the --cert-path key pair.
 func (s *Server) SetKeyPair(kp *keypair.KeyPair) {

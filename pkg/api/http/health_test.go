@@ -6,6 +6,7 @@ package http
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -159,5 +160,18 @@ func TestMetricsServerProbes(t *testing.T) {
 		if rr.Code != want {
 			t.Errorf("POST %s: got status %d, want %d", path, rr.Code, want)
 		}
+	}
+}
+
+func TestReadyListener(t *testing.T) {
+	t.Cleanup(func() { atomic.StoreInt32(&ready, 0) })
+	var got []bool
+	srv := NewMockServer()
+	srv.SetReadyListener(func(ready bool) { got = append(got, ready) })
+
+	srv.disableReadyHandler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil))
+	srv.enableReadyHandler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil))
+	if want := []bool{false, true}; !slices.Equal(got, want) {
+		t.Errorf("got states %v, want %v", got, want)
 	}
 }
