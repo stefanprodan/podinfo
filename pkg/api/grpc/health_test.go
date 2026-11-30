@@ -91,6 +91,46 @@ func TestGrpcHealth(t *testing.T) {
 	}
 }
 
+func TestGrpcHealthSetReady(t *testing.T) {
+	const (
+		serving    = grpc_health_v1.HealthCheckResponse_SERVING
+		notServing = grpc_health_v1.HealthCheckResponse_NOT_SERVING
+	)
+
+	for _, tt := range []struct {
+		name          string
+		unhealthy     bool
+		unready       bool
+		live, enabled grpc_health_v1.HealthCheckResponse_ServingStatus
+	}{
+		{name: "ready", live: serving, enabled: serving},
+		{name: "unready", unready: true, live: serving, enabled: serving},
+		{name: "unhealthy", unhealthy: true, live: notServing, enabled: notServing},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := &Server{
+				logger: zap.NewNop(),
+				config: &Config{ServiceName: "podinfo", Unhealthy: tt.unhealthy, Unready: tt.unready},
+			}
+			s.SetReady(true)
+			srv, healthSrv := s.newServer()
+			client := grpc_health_v1.NewHealthClient(newBufconnClient(t, srv))
+
+			s.SetReady(false)
+			assertHealth(t, client, "podinfo", notServing)
+			assertHealth(t, client, "", tt.live)
+
+			s.SetReady(true)
+			assertHealth(t, client, "podinfo", tt.enabled)
+			assertHealth(t, client, "", tt.live)
+
+			healthSrv.Shutdown()
+			s.SetReady(true)
+			assertHealth(t, client, "podinfo", notServing)
+		})
+	}
+}
+
 func assertHealth(t *testing.T, client grpc_health_v1.HealthClient, service string, want grpc_health_v1.HealthCheckResponse_ServingStatus) {
 	t.Helper()
 

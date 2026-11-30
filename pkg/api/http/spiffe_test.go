@@ -75,17 +75,19 @@ func newSPIFFEServerWithConfig(t *testing.T, socketPath string, configure func(*
 	st.listen = func(string, string) (net.Listener, error) { return ln, nil }
 	srv.spiffe = st
 
-	srv.setupHandler()
-
 	atomic.StoreInt32(&ready, 0)
-	t.Cleanup(func() { atomic.StoreInt32(&ready, 0) })
+	t.Cleanup(func() {
+		atomic.StoreInt32(&ready, 0)
+		atomic.StoreInt32(&healthy, 0)
+	})
 	return srv
 }
 
 // startSPIFFEServer starts the secure server and stops it at the end of the test.
 func startSPIFFEServer(t *testing.T, srv *Server) *http.Server {
 	t.Helper()
-	httpsSrv := srv.startSecureServer()
+	srv.config.Port = "0"
+	_, httpsSrv, _, _ := srv.ListenAndServe()
 	t.Cleanup(func() {
 		srv.Stop()
 		_ = httpsSrv.Close()
@@ -404,6 +406,40 @@ func TestSPIFFEReadiness(t *testing.T) {
 	srv.readyzHandler(rr, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if rr.Code != http.StatusOK {
 		t.Fatalf("/readyz after the SVID: got %d, want 200", rr.Code)
+	}
+}
+
+func TestSPIFFEReadiness_Endpoints(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		unready       bool
+		enable, ready bool
+	}{
+		{name: "disabled before the SVID", enable: false, ready: false},
+		{name: "enabled before the SVID", unready: true, enable: true, ready: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ca := spiffetest.NewCA(t)
+			socket := spiffetest.SocketPath(t)
+			srv := newSPIFFEServer(t, socket)
+			srv.config.Unready = tc.unready
+			startSPIFFEServer(t, srv)
+
+			srv.readiness.set(tc.enable)
+			if isReady() {
+				t.Fatal("ready before the SVID")
+			}
+
+			spiffetest.StartWorkloadAPI(t, socket, ca, ca.NewSVID(t, serverID))
+			waitFor(t, "the SVID", func() bool {
+				srv.readiness.mu.Lock()
+				defer srv.readiness.mu.Unlock()
+				return !srv.readiness.waiting
+			})
+			if isReady() != tc.ready {
+				t.Errorf("after the SVID: got ready %v, want %v", isReady(), tc.ready)
+			}
+		})
 	}
 }
 

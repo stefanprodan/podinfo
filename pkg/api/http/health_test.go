@@ -6,6 +6,7 @@ package http
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -112,5 +113,82 @@ func TestDisableReadyHandler(t *testing.T) {
 	}
 	if atomic.LoadInt32(&ready) != 0 {
 		t.Error("ready flag not set to 0")
+	}
+}
+
+func TestMetricsServerProbes(t *testing.T) {
+	handler := NewMockServer().metricsServer().Handler
+	t.Cleanup(func() {
+		atomic.StoreInt32(&healthy, 0)
+		atomic.StoreInt32(&ready, 0)
+	})
+
+	for _, tc := range []struct {
+		path  string
+		state *int32
+	}{
+		{"/healthz", &healthy},
+		{"/readyz", &ready},
+	} {
+		for state, want := range map[int32]int{0: http.StatusServiceUnavailable, 1: http.StatusOK} {
+			atomic.StoreInt32(&healthy, 1-state)
+			atomic.StoreInt32(&ready, 1-state)
+			atomic.StoreInt32(tc.state, state)
+
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			if rr.Code != want {
+				t.Errorf("%s with state %d: got status %d, want %d", tc.path, state, rr.Code, want)
+			}
+			if want == http.StatusOK && !strings.Contains(rr.Body.String(), `"status": "OK"`) {
+				t.Errorf("%s: got body %q, want the OK status", tc.path, rr.Body.String())
+			}
+		}
+	}
+
+	for path, want := range map[string]int{
+		"/healthz":                 http.StatusMethodNotAllowed,
+		"/readyz":                  http.StatusMethodNotAllowed,
+		"/readyz/enable":           http.StatusNotFound,
+		"/readyz/disable":          http.StatusNotFound,
+		"/fault_injection/enable":  http.StatusNotFound,
+		"/fault_injection/disable": http.StatusNotFound,
+		"/fault_injection/status":  http.StatusNotFound,
+	} {
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, path, nil))
+		if rr.Code != want {
+			t.Errorf("POST %s: got status %d, want %d", path, rr.Code, want)
+		}
+	}
+}
+
+func TestReadyListener(t *testing.T) {
+	t.Cleanup(func() { atomic.StoreInt32(&ready, 0) })
+	var got []bool
+	srv := NewMockServer()
+	srv.SetReadyListener(func(ready bool) { got = append(got, ready) })
+
+	srv.disableReadyHandler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil))
+	srv.enableReadyHandler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil))
+	if want := []bool{false, true}; !slices.Equal(got, want) {
+		t.Errorf("got states %v, want %v", got, want)
+	}
+}
+
+func TestReadyStaysOffAfterStop(t *testing.T) {
+	t.Cleanup(func() { atomic.StoreInt32(&ready, 0) })
+	calls := 0
+	srv := NewMockServer()
+	srv.SetReadyListener(func(bool) { calls++ })
+	srv.readiness.start()
+	if atomic.LoadInt32(&ready) != 1 {
+		t.Fatal("not ready after start")
+	}
+
+	srv.Stop()
+	srv.enableReadyHandler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil))
+	if atomic.LoadInt32(&ready) != 0 || calls != 0 {
+		t.Errorf("got ready %d and %d listener calls after the shutdown started, want 0", atomic.LoadInt32(&ready), calls)
 	}
 }

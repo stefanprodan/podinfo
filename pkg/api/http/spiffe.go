@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/spiffe/go-spiffe/v2/spiffeid"
@@ -40,7 +39,7 @@ type spiffeState struct {
 	backendTransport *http.Transport
 	// backendClient calls https backends through backendTransport.
 	backendClient *http.Client
-	// stopped is set by Stop, after which the server never becomes ready.
+	// stopped is set by Stop, after which a failed wait for the SVID is expected.
 	stopped bool
 	// closed is set by Close, after which backend mTLS calls fail.
 	closed bool
@@ -129,7 +128,7 @@ func (s *Server) serveSPIFFE(srv *http.Server) {
 		zap.String("spiffe_id", id.String()),
 		zap.Strings("authorized_ids", authorized))
 
-	st.markReady(s.config.Unready)
+	s.readiness.svidIssued()
 
 	if err := srv.ServeTLS(ln, "", ""); err != http.ErrServerClosed {
 		s.logger.Fatal("HTTPS server crashed", zap.Error(err))
@@ -142,18 +141,10 @@ func (st *spiffeState) isStopped() bool {
 	return st.stopped
 }
 
-// markReady sets the ready state unless --unready is set or shutdown has started.
-func (st *spiffeState) markReady(unready bool) {
-	st.mu.Lock()
-	defer st.mu.Unlock()
-	if !unready && !st.stopped {
-		atomic.StoreInt32(&ready, 1)
-	}
-}
-
-// Stop aborts a pending wait for the SVID and prevents the server
-// from becoming ready. Call it when shutdown starts.
+// Stop makes the server not ready for good and aborts a pending wait for the
+// SVID. Call it when shutdown starts.
 func (s *Server) Stop() {
+	s.readiness.stop()
 	if s.spiffe == nil {
 		return
 	}
