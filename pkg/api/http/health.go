@@ -43,7 +43,7 @@ func (s *Server) readyzHandler(w http.ResponseWriter, r *http.Request) {
 
 // EnableReady godoc
 // @Summary Enable ready state
-// @Description makes the readiness check pass, over gRPC too, so Kubernetes sends traffic to this instance
+// @Description makes the readiness check pass, also in the gRPC health of the --grpc-service-name service, so Kubernetes sends traffic to this instance
 // @Tags Kubernetes
 // @Router /readyz/enable [post]
 // @Success 202
@@ -54,7 +54,7 @@ func (s *Server) enableReadyHandler(w http.ResponseWriter, _ *http.Request) {
 
 // DisableReady godoc
 // @Summary Disable ready state
-// @Description makes the readiness check fail, over gRPC too, so Kubernetes stops sending traffic to this instance
+// @Description makes the readiness check fail, also in the gRPC health of the --grpc-service-name service, so Kubernetes stops sending traffic to this instance
 // @Tags Kubernetes
 // @Router /readyz/disable [post]
 // @Success 202
@@ -72,7 +72,7 @@ type readiness struct {
 	waiting bool
 	// stopped for good by the shutdown.
 	stopped bool
-	// listener is called with every state set by the endpoints.
+	// listener is called with every state set by the endpoints until stopped.
 	listener func(ready bool)
 }
 

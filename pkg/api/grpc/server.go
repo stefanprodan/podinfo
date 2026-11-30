@@ -135,8 +135,8 @@ func (s *Server) SetFaultInjection(enabled func() bool) {
 }
 
 // SetReady sets the health status of the service name, which stays not
-// serving with --unhealthy and during shutdown. It does nothing before
-// ListenAndServe or without a service name.
+// serving with --unhealthy, until the SPIFFE SVID is issued and during
+// shutdown. It does nothing before ListenAndServe or without a service name.
 func (s *Server) SetReady(ready bool) {
 	s.readiness.update(func(r *readiness) { r.disabled = !ready })
 }
@@ -153,6 +153,13 @@ type readiness struct {
 	disabled bool
 	// waiting for the SPIFFE SVID.
 	waiting bool
+}
+
+// attach makes the updates set the health status in healthSrv.
+func (r *readiness) attach(healthSrv *health.Server, config *Config) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.health, r.service, r.unhealthy = healthSrv, config.ServiceName, config.Unhealthy
 }
 
 // update applies fn and sets the health status.
@@ -234,7 +241,7 @@ func (s *Server) newServer(opts ...grpc.ServerOption) (*grpc.Server, *health.Ser
 		live = grpc_health_v1.HealthCheckResponse_NOT_SERVING
 	}
 	healthSrv.SetServingStatus("", live)
-	s.readiness = readiness{health: healthSrv, service: s.config.ServiceName, unhealthy: s.config.Unhealthy}
+	s.readiness.attach(healthSrv, s.config)
 	s.SetReady(!s.config.Unready)
 
 	return srv, healthSrv

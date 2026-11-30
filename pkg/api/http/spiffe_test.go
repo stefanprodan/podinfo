@@ -75,18 +75,19 @@ func newSPIFFEServerWithConfig(t *testing.T, socketPath string, configure func(*
 	st.listen = func(string, string) (net.Listener, error) { return ln, nil }
 	srv.spiffe = st
 
-	srv.setupHandler()
-
 	atomic.StoreInt32(&ready, 0)
-	t.Cleanup(func() { atomic.StoreInt32(&ready, 0) })
+	t.Cleanup(func() {
+		atomic.StoreInt32(&ready, 0)
+		atomic.StoreInt32(&healthy, 0)
+	})
 	return srv
 }
 
 // startSPIFFEServer starts the secure server and stops it at the end of the test.
 func startSPIFFEServer(t *testing.T, srv *Server) *http.Server {
 	t.Helper()
-	srv.readiness.init(srv.config.Unready, true)
-	httpsSrv := srv.startSecureServer()
+	srv.config.Port = "0"
+	_, httpsSrv, _, _ := srv.ListenAndServe()
 	t.Cleanup(func() {
 		srv.Stop()
 		_ = httpsSrv.Close()

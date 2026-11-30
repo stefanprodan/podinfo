@@ -417,7 +417,7 @@ type ArrayResponse []string
 type MapResponse map[string]string
 
 // SetReadyListener calls fn with the new state when /readyz/enable or
-// /readyz/disable is called. It must be set before ListenAndServe.
+// /readyz/disable is called, until Stop. It must be set before ListenAndServe.
 func (s *Server) SetReadyListener(fn func(ready bool)) {
 	s.readiness.listener = fn
 }
