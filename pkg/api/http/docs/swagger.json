@@ -1010,7 +1010,7 @@
         },
         "/readyz/disable": {
             "post": {
-                "description": "makes the readiness check fail, so Kubernetes stops sending traffic to this instance",
+                "description": "makes the readiness check fail, over gRPC too, so Kubernetes stops sending traffic to this instance",
                 "tags": [
                     "Kubernetes"
                 ],
@@ -1024,7 +1024,7 @@
         },
         "/readyz/enable": {
             "post": {
-                "description": "makes the readiness check pass, so Kubernetes sends traffic to this instance",
+                "description": "makes the readiness check pass, over gRPC too, so Kubernetes sends traffic to this instance",
                 "tags": [
                     "Kubernetes"
                 ],

@@ -11,7 +11,6 @@ import (
 	"os"
 	"path"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -109,9 +108,7 @@ type Server struct {
 	ui           *uiPage
 	swagger      *swaggerDocs
 	metrics      *prometheusMiddleware
-
-	readyMu       sync.Mutex
-	readyListener func(ready bool)
+	readiness    readiness
 }
 
 // NewServer returns a Server for config and connects to the cache when one is
@@ -282,6 +279,8 @@ func (s *Server) setupHandler() {
 // ListenAndServe starts the metrics, HTTP and HTTPS servers. It returns the
 // HTTP and HTTPS servers, nil for a port set to 0, and the healthy and ready states.
 func (s *Server) ListenAndServe() (*http.Server, *http.Server, *int32, *int32) {
+	// With SPIFFE, the secure server ends the wait once it has an SVID.
+	s.readiness.init(s.config.Unready, s.spiffe != nil)
 	go s.startMetricsServer()
 
 	s.loadArtifact()
@@ -308,10 +307,7 @@ func (s *Server) ListenAndServe() (*http.Server, *http.Server, *int32, *int32) {
 	if !s.config.Unhealthy {
 		atomic.StoreInt32(&healthy, 1)
 	}
-	// With SPIFFE, the secure server sets ready once it has an SVID.
-	if !s.config.Unready && s.spiffe == nil {
-		atomic.StoreInt32(&ready, 1)
-	}
+	s.readiness.start()
 
 	return srv, secureSrv, &healthy, &ready
 }
@@ -423,7 +419,7 @@ type MapResponse map[string]string
 // SetReadyListener calls fn with the new state when /readyz/enable or
 // /readyz/disable is called. It must be set before ListenAndServe.
 func (s *Server) SetReadyListener(fn func(ready bool)) {
-	s.readyListener = fn
+	s.readiness.listener = fn
 }
 
 // SetKeyPair makes the HTTPS server serve the --cert-path key pair.

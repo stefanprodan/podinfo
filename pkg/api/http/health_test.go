@@ -175,3 +175,20 @@ func TestReadyListener(t *testing.T) {
 		t.Errorf("got states %v, want %v", got, want)
 	}
 }
+
+func TestReadyStaysOffAfterStop(t *testing.T) {
+	t.Cleanup(func() { atomic.StoreInt32(&ready, 0) })
+	calls := 0
+	srv := NewMockServer()
+	srv.SetReadyListener(func(bool) { calls++ })
+	srv.readiness.start()
+	if atomic.LoadInt32(&ready) != 1 {
+		t.Fatal("not ready after start")
+	}
+
+	srv.Stop()
+	srv.enableReadyHandler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil))
+	if atomic.LoadInt32(&ready) != 0 || calls != 0 {
+		t.Errorf("got ready %d and %d listener calls after the shutdown started, want 0", atomic.LoadInt32(&ready), calls)
+	}
+}

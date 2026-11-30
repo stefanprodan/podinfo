@@ -5,6 +5,7 @@ package http
 
 import (
 	"net/http"
+	"sync"
 	"sync/atomic"
 )
 
@@ -42,38 +43,84 @@ func (s *Server) readyzHandler(w http.ResponseWriter, r *http.Request) {
 
 // EnableReady godoc
 // @Summary Enable ready state
-// @Description makes the readiness check pass, so Kubernetes sends traffic to this instance
+// @Description makes the readiness check pass, over gRPC too, so Kubernetes sends traffic to this instance
 // @Tags Kubernetes
 // @Router /readyz/enable [post]
 // @Success 202
 func (s *Server) enableReadyHandler(w http.ResponseWriter, _ *http.Request) {
-	s.setReady(true)
+	s.readiness.set(true)
 	w.WriteHeader(http.StatusAccepted)
 }
 
 // DisableReady godoc
 // @Summary Disable ready state
-// @Description makes the readiness check fail, so Kubernetes stops sending traffic to this instance
+// @Description makes the readiness check fail, over gRPC too, so Kubernetes stops sending traffic to this instance
 // @Tags Kubernetes
 // @Router /readyz/disable [post]
 // @Success 202
 func (s *Server) disableReadyHandler(w http.ResponseWriter, _ *http.Request) {
-	s.setReady(false)
+	s.readiness.set(false)
 	w.WriteHeader(http.StatusAccepted)
 }
 
-// setReady sets the ready state and reports it to the listener, in the same
-// order when the endpoints are called concurrently.
-func (s *Server) setReady(enabled bool) {
-	s.readyMu.Lock()
-	defer s.readyMu.Unlock()
+// readiness derives the ready state from what can hold it back.
+type readiness struct {
+	mu sync.Mutex
+	// disabled by --unready or /readyz/disable.
+	disabled bool
+	// waiting for the SPIFFE SVID.
+	waiting bool
+	// stopped for good by the shutdown.
+	stopped bool
+	// listener is called with every state set by the endpoints.
+	listener func(ready bool)
+}
 
+// store sets the ready state. The caller holds mu.
+func (r *readiness) store() {
 	var state int32
-	if enabled {
+	if !r.disabled && !r.waiting && !r.stopped {
 		state = 1
 	}
 	atomic.StoreInt32(&ready, state)
-	if s.readyListener != nil {
-		s.readyListener(enabled)
+}
+
+// init sets what holds the ready state back at startup, without changing it.
+func (r *readiness) init(disabled, waiting bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.disabled, r.waiting = disabled, waiting
+}
+
+func (r *readiness) start() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.store()
+}
+
+func (r *readiness) set(enabled bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.stopped {
+		return
 	}
+	r.disabled = !enabled
+	r.store()
+	if r.listener != nil {
+		r.listener(enabled)
+	}
+}
+
+func (r *readiness) svidIssued() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.waiting = false
+	r.store()
+}
+
+func (r *readiness) stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.stopped = true
+	r.store()
 }

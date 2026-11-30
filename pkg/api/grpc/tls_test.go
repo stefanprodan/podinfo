@@ -250,6 +250,53 @@ func TestGrpcSPIFFEMTLS(t *testing.T) {
 	})
 }
 
+func TestGrpcSPIFFEMTLS_SetReady(t *testing.T) {
+	const (
+		serving    = grpc_health_v1.HealthCheckResponse_SERVING
+		notServing = grpc_health_v1.HealthCheckResponse_NOT_SERVING
+	)
+
+	for _, tc := range []struct {
+		name  string
+		ready bool
+		want  grpc_health_v1.HealthCheckResponse_ServingStatus
+	}{
+		{"disabled before the SVID", false, notServing},
+		{"enabled before the SVID", true, serving},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ca := spiffetest.NewCA(t)
+			socket := spiffetest.SocketPath(t)
+			source := spiffe.NewSource("unix://"+socket, nil, zap.NewNop(), spiffetest.FastBackoff())
+			t.Cleanup(func() { _ = source.Close() })
+
+			s := NewServer(&Config{ServiceName: "podinfo", TLS: true, Unready: tc.ready}, zap.NewNop())
+			s.SetSPIFFESource(source)
+			_, healthSrv := startTLSServer(t, s)
+
+			s.SetReady(tc.ready)
+			if got := serviceStatus(t, healthSrv); got != notServing {
+				t.Fatalf("before the SVID: got %s, want NOT_SERVING", got)
+			}
+
+			spiffetest.StartWorkloadAPI(t, socket, ca, ca.NewSVID(t, serverID))
+			deadline := time.Now().Add(waitTimeout)
+			for waiting := true; waiting; {
+				if time.Now().After(deadline) {
+					t.Fatal("timed out waiting for the SVID")
+				}
+				time.Sleep(20 * time.Millisecond)
+				s.readiness.mu.Lock()
+				waiting = s.readiness.waiting
+				s.readiness.mu.Unlock()
+			}
+			if got := serviceStatus(t, healthSrv); got != tc.want {
+				t.Errorf("after the SVID: got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestGrpcSPIFFEMTLS_Unready(t *testing.T) {
 	ca := spiffetest.NewCA(t)
 	socket := spiffetest.SocketPath(t)

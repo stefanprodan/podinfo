@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -56,7 +57,7 @@ type Server struct {
 	cache          redis.UniversalClient
 	tracker        *tracker.Tracker
 	faultInjection func() bool
-	health         *health.Server
+	readiness      readiness
 	backends       []echoBackend
 	backendConns   []*grpc.ClientConn
 }
@@ -137,14 +138,36 @@ func (s *Server) SetFaultInjection(enabled func() bool) {
 // serving with --unhealthy and during shutdown. It does nothing before
 // ListenAndServe or without a service name.
 func (s *Server) SetReady(ready bool) {
-	if s.health == nil || s.config.ServiceName == "" {
+	s.readiness.update(func(r *readiness) { r.disabled = !ready })
+}
+
+// readiness derives the health status of the service name from what can hold
+// it back.
+type readiness struct {
+	mu sync.Mutex
+	// health is nil until the server is created.
+	health    *health.Server
+	service   string
+	unhealthy bool
+	// disabled by --unready or /readyz/disable.
+	disabled bool
+	// waiting for the SPIFFE SVID.
+	waiting bool
+}
+
+// update applies fn and sets the health status.
+func (r *readiness) update(fn func(*readiness)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.health == nil || r.service == "" {
 		return
 	}
+	fn(r)
 	status := grpc_health_v1.HealthCheckResponse_NOT_SERVING
-	if ready && !s.config.Unhealthy {
+	if !r.unhealthy && !r.disabled && !r.waiting {
 		status = grpc_health_v1.HealthCheckResponse_SERVING
 	}
-	s.health.SetServingStatus(s.config.ServiceName, status)
+	r.health.SetServingStatus(r.service, status)
 }
 
 // ListenAndServe starts the gRPC server and returns it with its health server.
@@ -169,7 +192,7 @@ func (s *Server) serve(listener net.Listener) (*grpc.Server, *health.Server) {
 
 	srv, healthSrv := s.newServer(grpc.Creds(creds))
 	if s.spiffeTLS() {
-		s.waitForSVID(healthSrv)
+		s.waitForSVID()
 	}
 
 	s.logger.Info("Starting gRPC Server",
@@ -204,20 +227,15 @@ func (s *Server) newServer(opts ...grpc.ServerOption) (*grpc.Server, *health.Ser
 	reflection.Register(srv)
 
 	healthSrv := health.NewServer()
-	s.health = healthSrv
 	grpc_health_v1.RegisterHealthServer(srv, healthSrv)
 
-	live, ready := grpc_health_v1.HealthCheckResponse_SERVING, grpc_health_v1.HealthCheckResponse_SERVING
+	live := grpc_health_v1.HealthCheckResponse_SERVING
 	if s.config.Unhealthy {
 		live = grpc_health_v1.HealthCheckResponse_NOT_SERVING
 	}
-	if s.config.Unhealthy || s.config.Unready {
-		ready = grpc_health_v1.HealthCheckResponse_NOT_SERVING
-	}
 	healthSrv.SetServingStatus("", live)
-	if s.config.ServiceName != "" {
-		healthSrv.SetServingStatus(s.config.ServiceName, ready)
-	}
+	s.readiness = readiness{health: healthSrv, service: s.config.ServiceName, unhealthy: s.config.Unhealthy}
+	s.SetReady(!s.config.Unready)
 
 	return srv, healthSrv
 }
@@ -321,18 +339,14 @@ func (s *Server) Close() error {
 
 // waitForSVID reports the service NOT_SERVING until the SPIFFE SVID is issued,
 // since TLS handshakes fail until then.
-func (s *Server) waitForSVID(healthSrv *health.Server) {
-	if s.config.ServiceName != "" {
-		healthSrv.SetServingStatus(s.config.ServiceName, grpc_health_v1.HealthCheckResponse_NOT_SERVING)
-	}
+func (s *Server) waitForSVID() {
+	s.readiness.update(func(r *readiness) { r.waiting = true })
 	go func() {
 		id, err := s.spiffe.Wait()
 		if err != nil {
 			return
 		}
 		s.logger.Info("Serving gRPC with SPIFFE mTLS", zap.String("spiffe_id", id.String()))
-		if s.config.ServiceName != "" && !s.config.Unhealthy && !s.config.Unready {
-			healthSrv.SetServingStatus(s.config.ServiceName, grpc_health_v1.HealthCheckResponse_SERVING)
-		}
+		s.readiness.update(func(r *readiness) { r.waiting = false })
 	}()
 }
