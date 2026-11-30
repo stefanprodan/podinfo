@@ -257,7 +257,7 @@ cacheOptions:
 redis:
   enabled: false
   repository: docker.io/redis
-  tag: 8.8.0 # @schema type:[string, number]
+  tag: 8.12.0 # @schema type:[string, number]
   imagePullSecrets: []
   # the name of an existing service account for Redis, the podinfo one when empty
   serviceAccountName: ""
