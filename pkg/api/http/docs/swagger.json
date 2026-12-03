@@ -561,7 +561,7 @@
                         }
                     },
                     "400": {
-                        "description": "invalid request body",
+                        "description": "invalid or too large delay, or invalid request body",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
                         }
@@ -634,7 +634,7 @@
                         }
                     },
                     "400": {
-                        "description": "invalid delay or request body",
+                        "description": "invalid or too large delay, or invalid request body",
                         "schema": {
                             "$ref": "#/definitions/http.ErrorMessage"
                         }

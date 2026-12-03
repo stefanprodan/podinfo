@@ -3,6 +3,11 @@
 
 package limits
 
+import (
+	"math"
+	"time"
+)
+
 const (
 	// MaxBodySize is the largest request body, cache value and store file.
 	MaxBodySize = 10 << 20 // 10 MiB
@@ -20,4 +25,8 @@ const (
 	// MaxEchoDepth is the depth from the first echo service at which a
 	// service stops calling its backends and reports them as failed.
 	MaxEchoDepth = 10
+
+	// MaxDelaySeconds is the longest delay in seconds that fits a time.Duration
+	// without overflow.
+	MaxDelaySeconds = math.MaxInt64 / int64(time.Second)
 )
