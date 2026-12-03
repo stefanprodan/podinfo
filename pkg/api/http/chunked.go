@@ -6,7 +6,6 @@ package http
 import (
 	"math/rand"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -20,14 +19,21 @@ import (
 // @Param seconds path int true "seconds to wait for"
 // @Router /chunked/{seconds} [get]
 // @Success 200 {object} map[string]int "the delay in seconds"
-// @Failure 400 {object} http.ErrorMessage "invalid request body"
+// @Failure 400 {object} http.ErrorMessage "invalid or too large delay, or invalid request body"
 // @Failure 413 {object} http.ErrorMessage "request body too large"
 // @Failure 500 {object} http.ErrorMessage "Streaming unsupported!"
 func (s *Server) chunkedHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 
-	delay, err := strconv.Atoi(vars["wait"])
-	if err != nil {
+	var delay int
+	if raw, ok := vars["wait"]; ok {
+		var err error
+		delay, err = parseDelay(raw)
+		if err != nil {
+			s.ErrorResponse(w, r, err.Error(), http.StatusBadRequest)
+			return
+		}
+	} else {
 		delay = randomDelaySeconds(s.config.HTTPServerTimeout)
 	}
 

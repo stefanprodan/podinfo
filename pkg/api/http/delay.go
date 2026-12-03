@@ -6,6 +6,7 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/stefanprodan/podinfo/pkg/api/limits"
 )
 
 // RandomDelayMiddleware delays every request by a random duration between
@@ -34,7 +36,8 @@ func NewRandomDelayMiddleware(minDelay, maxDelay int, delayUnit string) *RandomD
 	}
 }
 
-// Handler returns next wrapped so that every request sleeps first.
+// Handler returns next wrapped so that every request sleeps first. A request
+// canceled during the sleep never reaches next.
 func (m *RandomDelayMiddleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var unit time.Duration
@@ -51,8 +54,14 @@ func (m *RandomDelayMiddleware) Handler(next http.Handler) http.Handler {
 		if m.max > m.min {
 			delay += rand.Intn(m.max - m.min) //nolint:gosec // the delay needs no secure randomness
 		}
-		time.Sleep(time.Duration(delay) * unit)
-		next.ServeHTTP(w, r)
+		timer := time.NewTimer(time.Duration(delay) * unit)
+		defer timer.Stop()
+
+		select {
+		case <-timer.C:
+			next.ServeHTTP(w, r)
+		case <-r.Context().Done():
+		}
 	})
 }
 
@@ -64,13 +73,13 @@ func (m *RandomDelayMiddleware) Handler(next http.Handler) http.Handler {
 // @Param seconds path int true "seconds to wait for"
 // @Router /delay/{seconds} [get]
 // @Success 200 {object} map[string]int "the delay in seconds"
-// @Failure 400 {object} http.ErrorMessage "invalid delay or request body"
+// @Failure 400 {object} http.ErrorMessage "invalid or too large delay, or invalid request body"
 // @Failure 413 {object} http.ErrorMessage "request body too large"
 // @Failure 499 {object} http.ErrorMessage "client closed request"
 func (s *Server) delayHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 
-	delay, err := strconv.Atoi(vars["wait"])
+	delay, err := parseDelay(vars["wait"])
 	if err != nil {
 		s.ErrorResponse(w, r, err.Error(), http.StatusBadRequest)
 		return
@@ -86,6 +95,19 @@ func (s *Server) delayHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.JSONResponse(w, r, map[string]int{"delay": delay})
+}
+
+// parseDelay parses a delay in seconds and rejects values above
+// limits.MaxDelaySeconds, which would overflow a time.Duration.
+func parseDelay(s string) (int, error) {
+	delay, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, err
+	}
+	if delay < 0 || int64(delay) > limits.MaxDelaySeconds {
+		return 0, fmt.Errorf("delay %d is out of range, the maximum is %d seconds", delay, limits.MaxDelaySeconds)
+	}
+	return delay, nil
 }
 
 // extendDeadlines moves the read and write deadlines of the connection past a
@@ -107,7 +129,7 @@ func (s *Server) drainBody(w http.ResponseWriter, r *http.Request) bool {
 	if r.Body == nil {
 		return true
 	}
-	_, err := io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, 1<<20))
+	_, err := io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, maxRequestBodySize))
 	if err == nil {
 		return true
 	}
