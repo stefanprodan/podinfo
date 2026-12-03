@@ -91,11 +91,15 @@ func (s *Server) delayHandler(w http.ResponseWriter, r *http.Request) {
 // extendDeadlines moves the read and write deadlines of the connection past a
 // wait in seconds, so that the server timeout counts from the end of the wait.
 func (s *Server) extendDeadlines(w http.ResponseWriter, seconds int) {
+	s.extendDeadlinesBy(w, time.Duration(seconds)*time.Second)
+}
+
+// extendDeadlinesBy is extendDeadlines for a wait given as a duration.
+func (s *Server) extendDeadlinesBy(w http.ResponseWriter, delay time.Duration) {
 	if s.config.HTTPServerTimeout <= 0 {
 		return
 	}
-	delay := max(time.Duration(seconds)*time.Second, 0)
-	deadline := time.Now().Add(delay).Add(s.config.HTTPServerTimeout)
+	deadline := time.Now().Add(max(delay, 0)).Add(s.config.HTTPServerTimeout)
 	rc := http.NewResponseController(w)
 	_ = rc.SetReadDeadline(deadline)
 	_ = rc.SetWriteDeadline(deadline)

@@ -93,6 +93,9 @@ func (s *Server) echoHandler(w http.ResponseWriter, r *http.Request) {
 			Body:     string(body),
 			Backends: make([]EchoBackend, len(s.config.BackendURL)),
 		}
+		if s.config.HTTPClientTimeout > 0 {
+			s.extendDeadlinesBy(w, s.config.HTTPClientTimeout)
+		}
 		var wg sync.WaitGroup
 		for i, backend := range s.config.BackendURL {
 			wg.Go(func() {
@@ -143,8 +146,12 @@ func (s *Server) callBackend(r *http.Request, backend string, body []byte, depth
 		return failed(errMaxEchoDepth)
 	}
 
-	callCtx, cancel := context.WithTimeout(ctx, s.config.HTTPClientTimeout)
-	defer cancel()
+	callCtx := ctx
+	if s.config.HTTPClientTimeout > 0 {
+		var cancel context.CancelFunc
+		callCtx, cancel = context.WithTimeout(ctx, s.config.HTTPClientTimeout)
+		defer cancel()
+	}
 	backendReq, err := http.NewRequestWithContext(callCtx, http.MethodPost, backend, bytes.NewReader(body))
 	if err != nil {
 		return failed(redactURLError(err, display))
