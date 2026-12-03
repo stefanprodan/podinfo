@@ -27,6 +27,7 @@ type tokenServer struct {
 	tokens *token.Service
 }
 
+// TokenGenerate issues a signed JWT; a negative or overflowing ttl_seconds or an invalid request gets InvalidArgument.
 func (s *tokenServer) TokenGenerate(ctx context.Context, req *pb.TokenGenerateRequest) (*pb.TokenGenerateResponse, error) {
 	seconds := req.GetTtlSeconds()
 	if seconds < 0 || seconds > math.MaxInt64/int64(time.Second) {
@@ -58,6 +59,7 @@ func (s *tokenServer) TokenGenerate(ctx context.Context, req *pb.TokenGenerateRe
 	}, nil
 }
 
+// TokenValidate checks the bearer token in the authorization metadata: Unauthenticated if it is missing or invalid, PermissionDenied if the audience or a required claim does not match.
 func (s *tokenServer) TokenValidate(ctx context.Context, req *pb.TokenValidateRequest) (*pb.TokenValidateResponse, error) {
 	required := req.GetClaims()
 	if _, ok := required[""]; ok {

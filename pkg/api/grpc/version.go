@@ -17,6 +17,7 @@ type versionServer struct {
 	logger *zap.Logger
 }
 
+// Version returns the release version and the Git revision.
 func (s *versionServer) Version(_ context.Context, _ *pb.VersionRequest) (*pb.VersionResponse, error) {
 	return &pb.VersionResponse{Version: version.VERSION, Commit: version.REVISION}, nil
 }

@@ -53,6 +53,7 @@ func (s *cacheServer) failed(ctx context.Context, msg string, err error) error {
 	return status.Error(codes.Internal, msg)
 }
 
+// Get returns the value of the key, NotFound if it is missing, Unavailable if no cache is configured.
 func (s *cacheServer) Get(ctx context.Context, req *cachev1.GetRequest) (*cachev1.GetResponse, error) {
 	if err := s.validate(req.GetKey()); err != nil {
 		return nil, err
@@ -70,6 +71,7 @@ func (s *cacheServer) Get(ctx context.Context, req *cachev1.GetRequest) (*cachev
 	return &cachev1.GetResponse{Value: data}, nil
 }
 
+// Set stores the value under the key with no expiry; a value over the body limit gets ResourceExhausted.
 func (s *cacheServer) Set(ctx context.Context, req *cachev1.SetRequest) (*cachev1.SetResponse, error) {
 	if err := s.validate(req.GetKey()); err != nil {
 		return nil, err
@@ -85,6 +87,7 @@ func (s *cacheServer) Set(ctx context.Context, req *cachev1.SetRequest) (*cachev
 	return &cachev1.SetResponse{}, nil
 }
 
+// Delete removes the key; deleting a missing key succeeds.
 func (s *cacheServer) Delete(ctx context.Context, req *cachev1.DeleteRequest) (*cachev1.DeleteResponse, error) {
 	if err := s.validate(req.GetKey()); err != nil {
 		return nil, err

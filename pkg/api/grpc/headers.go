@@ -27,6 +27,7 @@ type headerServer struct {
 	logger *zap.Logger
 }
 
+// Header returns the request metadata as name=value strings with credentials masked; DataLoss if there is none.
 func (s *headerServer) Header(ctx context.Context, _ *pb.HeaderRequest) (*pb.HeaderResponse, error) {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {

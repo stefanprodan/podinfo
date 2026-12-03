@@ -18,10 +18,12 @@ type statusServer struct {
 	logger *zap.Logger
 }
 
+// Status fails with the gRPC code named in the request, and echoes the name for OK or Ok; an unknown name returns Unknown.
 func (s *statusServer) Status(_ context.Context, req *pb.StatusRequest) (*pb.StatusResponse, error) {
 	reqCode := req.GetCode()
 
 	grpcCodes := map[string]codes.Code{
+		"OK":                 codes.OK,
 		"Ok":                 codes.OK,
 		"Canceled":           codes.Canceled,
 		"Unknown":            codes.Unknown,
