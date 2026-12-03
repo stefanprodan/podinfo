@@ -198,6 +198,8 @@ func (s *Server) prefixedPath(route string) string {
 }
 
 func (s *Server) registerHandlers() {
+	s.router.NotFoundHandler = http.HandlerFunc(notFoundHandler)
+	s.router.MethodNotAllowedHandler = http.HandlerFunc(methodNotAllowedHandler)
 	rootPath := s.prefixedPath("/")
 
 	s.router.Handle(s.prefixedPath("/metrics"), s.metrics.metricsHandler())

@@ -326,7 +326,10 @@
                         }
                     },
                     "404": {
-                        "description": "key not found"
+                        "description": "key not found",
+                        "schema": {
+                            "$ref": "#/definitions/http.ErrorMessage"
+                        }
                     },
                     "499": {
                         "description": "client closed request",
@@ -941,7 +944,10 @@
                         }
                     },
                     "503": {
-                        "description": "unhealthy"
+                        "description": "unhealthy",
+                        "schema": {
+                            "$ref": "#/definitions/http.ErrorMessage"
+                        }
                     }
                 }
             }
@@ -1003,7 +1009,10 @@
                         }
                     },
                     "503": {
-                        "description": "not ready"
+                        "description": "not ready",
+                        "schema": {
+                            "$ref": "#/definitions/http.ErrorMessage"
+                        }
                     }
                 }
             }

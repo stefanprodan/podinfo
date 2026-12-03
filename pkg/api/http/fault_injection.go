@@ -4,7 +4,6 @@
 package http
 
 import (
-	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -42,10 +41,7 @@ func faultInjectionExcluded(p string) bool {
 }
 
 func writeInjectedFault(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusInternalServerError)
-	_, _ = io.WriteString(w, `{"status":"fault injection enabled"}`+"\n")
+	_ = writeErrorMessage(w, "fault injection enabled", http.StatusInternalServerError)
 }
 
 func faultInjectionMiddleware(next http.Handler) http.Handler {

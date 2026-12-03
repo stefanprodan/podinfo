@@ -262,6 +262,9 @@ func TestRandomErrorMiddleware(t *testing.T) {
 			if rr.Code != tt.want {
 				t.Errorf("got status %d, want %d", rr.Code, tt.want)
 			}
+			if !tt.passed {
+				assertErrorMessage(t, rr, tt.want, "random error")
+			}
 			if passed != tt.passed {
 				t.Errorf("next handler called: %v, want %v", passed, tt.passed)
 			}

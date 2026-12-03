@@ -99,9 +99,11 @@ func TestCacheHandlers(t *testing.T) {
 			if rr := serveCache(srv, "DELETE", ""); rr.Code != http.StatusAccepted {
 				t.Fatalf("DELETE returned %d, want %d", rr.Code, http.StatusAccepted)
 			}
-			if rr := serveCache(srv, "GET", ""); rr.Code != http.StatusNotFound {
+			rr := serveCache(srv, "GET", "")
+			if rr.Code != http.StatusNotFound {
 				t.Fatalf("GET after DELETE returned %d, want %d", rr.Code, http.StatusNotFound)
 			}
+			assertErrorMessage(t, rr, http.StatusNotFound, "key not found")
 		})
 	}
 }

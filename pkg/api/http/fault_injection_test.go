@@ -4,7 +4,6 @@
 package http
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -148,19 +147,7 @@ func TestFaultInjectionMiddleware_Response(t *testing.T) {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/version", nil))
 
-			if rr.Code != http.StatusInternalServerError {
-				t.Errorf("got status %d, want %d", rr.Code, http.StatusInternalServerError)
-			}
-			if ct := rr.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
-				t.Errorf("got Content-Type %q, want application/json; charset=utf-8", ct)
-			}
-			var body map[string]string
-			if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil {
-				t.Fatalf("body %q is not JSON: %v", rr.Body.String(), err)
-			}
-			if body["status"] != "fault injection enabled" {
-				t.Errorf("got body %v, want status fault injection enabled", body)
-			}
+			assertErrorMessage(t, rr, http.StatusInternalServerError, "fault injection enabled")
 		})
 	}
 }
