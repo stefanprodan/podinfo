@@ -17,6 +17,7 @@ type infoServer struct {
 	config *Config
 }
 
+// Info returns the pod identity, version, UI settings and Go runtime counters.
 func (s *infoServer) Info(_ context.Context, _ *pb.InfoRequest) (*pb.InfoResponse, error) {
 	return &pb.InfoResponse{
 		Hostname:     s.config.Hostname,

@@ -18,6 +18,7 @@ type panicServer struct {
 	logger *zap.Logger
 }
 
+// Panic terminates the process with exit code 225 and never returns a response.
 func (s *panicServer) Panic(ctx context.Context, _ *pb.PanicRequest) (*pb.PanicResponse, error) {
 	s.logger.Info("Panic command received", telemetry.Context(ctx))
 	os.Exit(225)

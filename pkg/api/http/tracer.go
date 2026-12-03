@@ -124,6 +124,7 @@ type backendURLTransport struct {
 	next http.RoundTripper
 }
 
+// RoundTrip records the backend display URL on the span, then sends the request unchanged.
 func (t backendURLTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if u, ok := displayURL(r.URL); ok {
 		trace.SpanFromContext(r.Context()).SetAttributes(semconv.URLFull(u))

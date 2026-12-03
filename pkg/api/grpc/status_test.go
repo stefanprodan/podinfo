@@ -111,3 +111,49 @@ func TestGrpcStatusOk(t *testing.T) {
 			res, expected)
 	}
 }
+
+func TestGrpcStatusOKName(t *testing.T) {
+	lis := bufconn.Listen(1024 * 1024)
+	t.Cleanup(func() {
+		_ = lis.Close()
+	})
+
+	srv := grpc.NewServer()
+	t.Cleanup(func() {
+		srv.Stop()
+	})
+
+	statusv1.RegisterStatusServiceServer(srv, &statusServer{})
+
+	go func() {
+		if err := srv.Serve(lis); err != nil {
+			log.Fatalf("srv.Serve %v", err)
+		}
+	}()
+
+	dialer := func(context.Context, string) (net.Conn, error) {
+		return lis.Dial()
+	}
+
+	conn, err := grpc.NewClient("passthrough:///bufnet", grpc.WithContextDialer(dialer), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatalf("grpc.NewClient %v", err)
+	}
+	t.Cleanup(func() {
+		_ = conn.Close()
+	})
+
+	client := statusv1.NewStatusServiceClient(conn)
+
+	for _, name := range []string{codes.OK.String(), "Ok"} {
+		t.Run(name, func(t *testing.T) {
+			res, err := client.Status(context.Background(), &statusv1.StatusRequest{Code: name})
+			if err != nil {
+				t.Fatalf("Status(%q) returned %s, want %s", name, st.Code(err), codes.OK)
+			}
+			if res.GetStatus() != name {
+				t.Fatalf("Status(%q) returned %q, want the name echoed", name, res.GetStatus())
+			}
+		})
+	}
+}
