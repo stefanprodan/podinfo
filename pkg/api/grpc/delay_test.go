@@ -14,6 +14,7 @@ import (
 	"time"
 
 	delayv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/delay/v1"
+	"github.com/stefanprodan/podinfo/pkg/api/limits"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -109,5 +110,18 @@ func TestGrpcDelayContext(t *testing.T) {
 				t.Errorf("Delay returned %s, want %s", code, tt.want)
 			}
 		})
+	}
+}
+
+func TestGrpcDelayOutOfRange(t *testing.T) {
+	for _, seconds := range []int64{-1, limits.MaxDelaySeconds + 1} {
+		start := time.Now()
+		_, err := (&delayServer{}).Delay(context.Background(), &delayv1.DelayRequest{Seconds: seconds})
+		if elapsed := time.Since(start); elapsed > waitTimeout {
+			t.Fatalf("seconds %d: Delay returned after %s", seconds, elapsed)
+		}
+		if code := status.Code(err); code != codes.InvalidArgument {
+			t.Errorf("seconds %d: Delay returned %s, want %s", seconds, code, codes.InvalidArgument)
+		}
 	}
 }

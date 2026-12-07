@@ -8,7 +8,9 @@ import (
 	"time"
 
 	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/delay/v1"
+	"github.com/stefanprodan/podinfo/pkg/api/limits"
 	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
@@ -19,7 +21,11 @@ type delayServer struct {
 }
 
 func (s *delayServer) Delay(ctx context.Context, req *pb.DelayRequest) (*pb.DelayResponse, error) {
-	timer := time.NewTimer(time.Duration(req.GetSeconds()) * time.Second)
+	seconds := req.GetSeconds()
+	if seconds < 0 || seconds > limits.MaxDelaySeconds {
+		return nil, status.Errorf(codes.InvalidArgument, "seconds %d is out of range", seconds)
+	}
+	timer := time.NewTimer(time.Duration(seconds) * time.Second)
 	defer timer.Stop()
 
 	select {

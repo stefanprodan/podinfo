@@ -4,6 +4,7 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -283,5 +284,75 @@ func TestRandomErrorMiddleware_DefaultSource(t *testing.T) {
 	codes := []int{http.StatusAccepted, http.StatusInternalServerError, http.StatusBadRequest, http.StatusConflict}
 	if !slices.Contains(codes, rr.Code) {
 		t.Errorf("got status %d, want one of %v", rr.Code, codes)
+	}
+}
+
+func TestDelayHandlerOutOfRange(t *testing.T) {
+	srv := NewMockServer()
+	srv.router.HandleFunc("/delay/{wait}", srv.delayHandler)
+	srv.router.HandleFunc("/chunked/{wait}", srv.chunkedHandler)
+
+	for _, path := range []string{"/delay/9223372037", "/chunked/9223372037", "/delay/-1", "/chunked/abc"} {
+		t.Run(path, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			start := time.Now()
+			srv.router.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
+
+			if elapsed := time.Since(start); elapsed > 5*time.Second {
+				t.Errorf("handler took %s, want an immediate answer", elapsed)
+			}
+			if rr.Code != http.StatusBadRequest {
+				t.Errorf("got status %d, want %d", rr.Code, http.StatusBadRequest)
+			}
+			if ct := rr.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+				t.Errorf("got Content-Type %q, want JSON", ct)
+			}
+		})
+	}
+}
+
+func TestDelayHandlerBodyLimit(t *testing.T) {
+	srv := NewMockServer()
+	srv.router.HandleFunc("/delay/{wait}", srv.delayHandler)
+
+	for _, tc := range []struct {
+		name string
+		size int
+		code int
+	}{
+		{"2 MiB body", 2 << 20, http.StatusOK},
+		{"over the limit", maxRequestBodySize + 1, http.StatusRequestEntityTooLarge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/delay/0", bytes.NewReader(make([]byte, tc.size)))
+			rr := httptest.NewRecorder()
+			srv.router.ServeHTTP(rr, req)
+			if rr.Code != tc.code {
+				t.Errorf("got status %d, want %d", rr.Code, tc.code)
+			}
+		})
+	}
+}
+
+func TestRandomDelayMiddleware_Canceled(t *testing.T) {
+	m := NewRandomDelayMiddleware(60, 60, "s")
+	called := false
+	handler := m.Handler(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		called = true
+	}))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+	rr := httptest.NewRecorder()
+
+	start := time.Now()
+	handler.ServeHTTP(rr, req)
+
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("middleware took %s after cancellation, want prompt return", elapsed)
+	}
+	if called {
+		t.Error("next handler was called for a canceled request")
 	}
 }
