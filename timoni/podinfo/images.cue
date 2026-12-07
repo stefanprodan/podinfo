@@ -4,7 +4,7 @@ package main
 values: {
 	image: {
 		repository: *"ghcr.io/stefanprodan/podinfo" | string
-		tag:        *"6.17.0" | string
+		tag:        *"7.0.0" | string
 		digest:     *"" | string
 	}
 }
