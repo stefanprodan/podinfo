@@ -89,17 +89,17 @@ func init() {
 	checkURLCmd.Flags().StringVar(&body, "body", "", "HTTP POST/PUT content")
 	checkURLCmd.Flags().IntVar(&retryCount, "retry", 0, "times to retry the HTTP call")
 	checkURLCmd.Flags().DurationVar(&retryDelay, "delay", 1*time.Second, "wait duration between retries")
-	checkURLCmd.Flags().DurationVar(&timeout, "timeout", 5*time.Second, "timeout")
+	checkURLCmd.Flags().DurationVar(&timeout, "timeout", 5*time.Second, "timeout of each attempt")
 	checkCmd.AddCommand(checkURLCmd)
 
 	checkTCPCmd.Flags().IntVar(&retryCount, "retry", 0, "times to retry the TCP check")
 	checkTCPCmd.Flags().DurationVar(&retryDelay, "delay", 1*time.Second, "wait duration between retries")
-	checkTCPCmd.Flags().DurationVar(&timeout, "timeout", 5*time.Second, "timeout")
+	checkTCPCmd.Flags().DurationVar(&timeout, "timeout", 5*time.Second, "timeout of each attempt")
 	checkCmd.AddCommand(checkTCPCmd)
 
-	checkgRPCCmd.Flags().IntVar(&retryCount, "retry", 0, "times to retry the TCP check")
+	checkgRPCCmd.Flags().IntVar(&retryCount, "retry", 0, "times to retry the gRPC check")
 	checkgRPCCmd.Flags().DurationVar(&retryDelay, "delay", 1*time.Second, "wait duration between retries")
-	checkgRPCCmd.Flags().DurationVar(&timeout, "timeout", 5*time.Second, "timeout")
+	checkgRPCCmd.Flags().DurationVar(&timeout, "timeout", 5*time.Second, "timeout of each attempt")
 	checkgRPCCmd.Flags().StringVar(&grpcServiceName, "service", "", "gRPC service name")
 	checkgRPCCmd.Flags().BoolVar(&grpcTLS, "tls", false, "use TLS for gRPC connection")
 	checkgRPCCmd.Flags().BoolVar(&grpcSkipVerify, "insecure-skip-verify", false, "skip the server certificate verification, requires --tls")
@@ -112,7 +112,7 @@ func init() {
 
 	checkWsCmd.Flags().IntVar(&retryCount, "retry", 0, "times to retry the WebSocket check")
 	checkWsCmd.Flags().DurationVar(&retryDelay, "delay", 1*time.Second, "wait duration between retries")
-	checkWsCmd.Flags().DurationVar(&timeout, "timeout", 5*time.Second, "timeout")
+	checkWsCmd.Flags().DurationVar(&timeout, "timeout", 5*time.Second, "timeout of each attempt")
 	checkCmd.AddCommand(checkWsCmd)
 
 	rootCmd.AddCommand(checkCmd)
