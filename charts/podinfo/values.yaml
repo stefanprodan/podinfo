@@ -17,7 +17,7 @@ grpcBackends: [] # @schema item: string
 
 image:
   repository: ghcr.io/stefanprodan/podinfo
-  tag: 6.17.0 # @schema type:[string, number]
+  tag: 7.0.0 # @schema type:[string, number]
   pullPolicy: IfNotPresent # @schema enum:[Always, IfNotPresent, Never]
   pullSecrets: []
 

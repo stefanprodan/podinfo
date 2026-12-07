@@ -21,7 +21,7 @@ spec:
           restartPolicy: OnFailure
           initContainers:
           - name: warm-cache-init
-            image: ghcr.io/stefanprodan/podinfo:6.17.0
+            image: ghcr.io/stefanprodan/podinfo:7.0.0
             imagePullPolicy: IfNotPresent
             command:
             - /bin/sh
@@ -41,7 +41,7 @@ spec:
               mountPath: /scripts
           containers:
           - name: warm-cache
-            image: ghcr.io/stefanprodan/podinfo:6.17.0
+            image: ghcr.io/stefanprodan/podinfo:7.0.0
             imagePullPolicy: IfNotPresent
             command:
             - /bin/sh
