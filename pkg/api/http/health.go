@@ -16,13 +16,13 @@ import (
 // @Produce json
 // @Router /healthz [get]
 // @Success 200 {object} map[string]string
-// @Failure 503 "unhealthy"
+// @Failure 503 {object} http.ErrorMessage "unhealthy"
 func (s *Server) healthzHandler(w http.ResponseWriter, r *http.Request) {
 	if atomic.LoadInt32(&healthy) == 1 {
 		s.JSONResponse(w, r, map[string]string{"status": "OK"})
 		return
 	}
-	w.WriteHeader(http.StatusServiceUnavailable)
+	_ = writeErrorMessage(w, "unhealthy", http.StatusServiceUnavailable)
 }
 
 // Readyz godoc
@@ -32,13 +32,13 @@ func (s *Server) healthzHandler(w http.ResponseWriter, r *http.Request) {
 // @Produce json
 // @Router /readyz [get]
 // @Success 200 {object} map[string]string
-// @Failure 503 "not ready"
+// @Failure 503 {object} http.ErrorMessage "not ready"
 func (s *Server) readyzHandler(w http.ResponseWriter, r *http.Request) {
 	if atomic.LoadInt32(&ready) == 1 {
 		s.JSONResponse(w, r, map[string]string{"status": "OK"})
 		return
 	}
-	w.WriteHeader(http.StatusServiceUnavailable)
+	_ = writeErrorMessage(w, "not ready", http.StatusServiceUnavailable)
 }
 
 // EnableReady godoc

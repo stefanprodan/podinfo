@@ -36,6 +36,7 @@
 * `GET/HEAD /swagger.json` returns the Swagger 2.0 spec, used for Linkerd service profiling and Gloo routes discovery
 
 Errors are returned with their HTTP status code and a JSON body with the `code` and the `message`.
+This includes the `404` and `405` of unrouted paths and methods, and the faults. `/status/{code}` returns only the status code.
 
 ## gRPC API
 

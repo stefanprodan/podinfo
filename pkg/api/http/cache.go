@@ -97,7 +97,7 @@ func (s *Server) cacheDeleteHandler(w http.ResponseWriter, r *http.Request) {
 // @Router /cache/{key} [get]
 // @Success 200 {file} file "value"
 // @Failure 400 {object} http.ErrorMessage "key too long"
-// @Failure 404 "key not found"
+// @Failure 404 {object} http.ErrorMessage "key not found"
 // @Failure 499 {object} http.ErrorMessage "client closed request"
 // @Failure 500 {object} http.ErrorMessage "cache get failed"
 // @Failure 503 {object} http.ErrorMessage "cache server not configured"
@@ -110,7 +110,7 @@ func (s *Server) cacheReadHandler(w http.ResponseWriter, r *http.Request) {
 	data, err := s.cache.Get(r.Context(), key).Bytes()
 	if errors.Is(err, redis.Nil) {
 		s.logger.Warn("cache key not found", zap.String("key", key), telemetry.Context(r.Context()))
-		w.WriteHeader(http.StatusNotFound)
+		s.ErrorResponse(w, r, "key not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {

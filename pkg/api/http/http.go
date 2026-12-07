@@ -39,7 +39,7 @@ func (m *RandomErrorMiddleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if m.intn(3) == 0 {
 			errors := []int{http.StatusInternalServerError, http.StatusBadRequest, http.StatusConflict}
-			w.WriteHeader(errors[m.intn(len(errors))])
+			_ = writeErrorMessage(w, "random error", errors[m.intn(len(errors))])
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -56,11 +56,11 @@ func versionMiddleware(next http.Handler) http.Handler {
 }
 
 // JSONResponse writes result as indented JSON with status 200. It answers 500
-// with an empty body when result cannot be marshalled.
+// with an ErrorMessage when result cannot be marshalled.
 func (s *Server) JSONResponse(w http.ResponseWriter, r *http.Request, result any) {
 	body, err := json.Marshal(result)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
+		_ = writeErrorMessage(w, "JSON marshal failed", http.StatusInternalServerError)
 		s.logger.Error("JSON marshal failed", zap.Error(err), telemetry.Context(r.Context()))
 		return
 	}
@@ -75,7 +75,7 @@ func (s *Server) JSONResponse(w http.ResponseWriter, r *http.Request, result any
 func (s *Server) JSONResponseCode(w http.ResponseWriter, r *http.Request, result any, responseCode int) {
 	body, err := json.Marshal(result)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
+		_ = writeErrorMessage(w, "JSON marshal failed", http.StatusInternalServerError)
 		s.logger.Error("JSON marshal failed", zap.Error(err), telemetry.Context(r.Context()))
 		return
 	}
@@ -95,26 +95,39 @@ type ErrorMessage struct {
 // ErrorResponse writes msg and code as an ErrorMessage with status code. A
 // 5xx code is also recorded as an error on the request span.
 func (s *Server) ErrorResponse(w http.ResponseWriter, r *http.Request, msg string, code int) {
-	data := ErrorMessage{
-		Code:    code,
-		Message: msg,
-	}
-
 	if code >= http.StatusInternalServerError {
 		trace.SpanFromContext(r.Context()).RecordError(errors.New(msg))
 	}
 
-	body, err := json.Marshal(data)
+	if err := writeErrorMessage(w, msg, code); err != nil {
+		s.logger.Error("JSON marshal failed", zap.Error(err), telemetry.Context(r.Context()))
+	}
+}
+
+// writeErrorMessage writes msg and code as an ErrorMessage with status code.
+// It answers 500 with an empty body and returns the error when marshalling fails.
+func writeErrorMessage(w http.ResponseWriter, msg string, code int) error {
+	body, err := json.Marshal(ErrorMessage{Code: code, Message: msg})
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
-		s.logger.Error("JSON marshal failed", zap.Error(err), telemetry.Context(r.Context()))
-		return
+		return err
 	}
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(code)
 	_, _ = w.Write(prettyJSON(body))
+	return nil
+}
+
+// notFoundHandler answers the paths the router does not serve with a 404 ErrorMessage.
+func notFoundHandler(w http.ResponseWriter, _ *http.Request) {
+	_ = writeErrorMessage(w, "not found", http.StatusNotFound)
+}
+
+// methodNotAllowedHandler answers the methods a route does not serve with a 405 ErrorMessage.
+func methodNotAllowedHandler(w http.ResponseWriter, _ *http.Request) {
+	_ = writeErrorMessage(w, "method not allowed", http.StatusMethodNotAllowed)
 }
 
 // readLimitedBody reads the request body up to maxRequestBodySize. It answers

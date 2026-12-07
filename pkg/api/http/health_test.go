@@ -30,6 +30,7 @@ func TestHealthzHandler(t *testing.T) {
 		t.Errorf("handler returned wrong status code: got %v want %v",
 			status, http.StatusServiceUnavailable)
 	}
+	assertErrorMessage(t, rr, http.StatusServiceUnavailable, "unhealthy")
 }
 
 func TestReadyzHandler(t *testing.T) {
@@ -50,6 +51,7 @@ func TestReadyzHandler(t *testing.T) {
 		t.Errorf("handler returned wrong status code: got %v want %v",
 			status, http.StatusServiceUnavailable)
 	}
+	assertErrorMessage(t, rr, http.StatusServiceUnavailable, "not ready")
 }
 
 func TestHealthzHandler_Healthy(t *testing.T) {
