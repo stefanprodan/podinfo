@@ -51,7 +51,7 @@ Errors are returned with their HTTP status code and a JSON body with the `code` 
 * `/info.v1.InfoService/Info` returns the runtime information, with the same `node` as over HTTP
 * `/pod.v1.PodService/Pod` returns the runtime information, with the same `node`, the environment variables and the request metadata of one pod, with secret values masked, plus `x-spiffe-id` for SPIFFE mTLS clients
 * `/panic.v1.PanicService/Panic` crashes the process
-* `/status.v1.StatusService/Status` returns the gRPC Status code given in the request body
+* `/status.v1.StatusService/Status` returns the gRPC Status code given in the request body, by its name like `NotFound`; `OK` (or `Ok`) succeeds and an unknown name fails with `Unknown`
 * `/store.v1.StoreService/Write` writes the content to disk at /data/hash and returns the SHA1 hash of the content
 * `/store.v1.StoreService/Read` returns the content of the file /data/hash, or `NOT_FOUND` if it does not exist
 * `/token.v1.TokenService/TokenGenerate` issues a JWT token valid for one minute by default; the request can set the `subject`, `audience`, `ttl_seconds` and `claims`

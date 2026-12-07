@@ -20,6 +20,7 @@ type delayServer struct {
 	logger *zap.Logger
 }
 
+// Delay waits the requested seconds, or returns the context status if the call ends first.
 func (s *delayServer) Delay(ctx context.Context, req *pb.DelayRequest) (*pb.DelayResponse, error) {
 	seconds := req.GetSeconds()
 	if seconds < 0 || seconds > limits.MaxDelaySeconds {

@@ -23,6 +23,7 @@ type storeServer struct {
 	logger *zap.Logger
 }
 
+// Write stores the content under its SHA1 hash and returns the hash; a body over the limit gets ResourceExhausted.
 func (s *storeServer) Write(ctx context.Context, req *storev1.WriteRequest) (*storev1.WriteResponse, error) {
 	if err := checkBodySize(len(req.GetContent())); err != nil {
 		return nil, err
@@ -35,6 +36,7 @@ func (s *storeServer) Write(ctx context.Context, req *storev1.WriteRequest) (*st
 	return &storev1.WriteResponse{Hash: hash}, nil
 }
 
+// Read returns the content stored under the hash: InvalidArgument for a malformed hash, NotFound if no file exists.
 func (s *storeServer) Read(ctx context.Context, req *storev1.ReadRequest) (*storev1.ReadResponse, error) {
 	content, err := s.store.Read(ctx, req.GetHash())
 	if errors.Is(err, store.ErrInvalidHash) {

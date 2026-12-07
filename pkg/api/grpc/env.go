@@ -18,6 +18,7 @@ type envServer struct {
 	logger *zap.Logger
 }
 
+// Env returns the process environment variables with secret values masked.
 func (s *envServer) Env(_ context.Context, _ *pb.EnvRequest) (*pb.EnvResponse, error) {
 	return &pb.EnvResponse{EnvVars: environ.Redacted()}, nil
 }

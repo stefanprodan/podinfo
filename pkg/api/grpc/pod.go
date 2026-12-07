@@ -21,6 +21,7 @@ type podServer struct {
 	config *Config
 }
 
+// Pod returns the pod runtime information with masked environment variables and the request metadata without pseudo-headers.
 func (s *podServer) Pod(ctx context.Context, _ *pb.PodRequest) (*pb.PodResponse, error) {
 	headers := map[string]*pb.Values{}
 	md, _ := metadata.FromIncomingContext(ctx)
