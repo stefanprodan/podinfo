@@ -144,7 +144,10 @@ Redirects are not followed: a `3xx` backend response is a failed call, like a `4
 A backend that drops the connects, like a Service without endpoints on some clusters, is a failed call once the connect
 times out. Over HTTP every call waits for `--http-client-dial-timeout`, `2s` by default, which also bounds the DNS lookup.
 Over gRPC the first calls wait up to 2s, then the calls fail at once while the connection is retried in the background.
-`--http-client-timeout` and `--grpc-client-timeout` limit the whole call, `2m` by default.
+`--http-client-timeout` and `--grpc-client-timeout` limit the whole call, `2m` by default, and `0` means no timeout.
+An echo request with backends can outlast `--http-server-timeout`: the HTTP server moves its read and write deadlines
+past `--http-client-timeout` plus `--http-server-timeout`, so a slow backend does not lose the call graph. With
+`--http-client-timeout=0` the deadlines are not extended.
 
 The echo responses have an `X-Hostname` header and `x-hostname` gRPC metadata, also on their errors, the errors of
 `--random-error` and of fault injection. The HTTP answers, `200` and `202`, also have `X-Color`

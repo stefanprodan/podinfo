@@ -703,3 +703,54 @@ func TestEchoBackendFailureHidesCredentials(t *testing.T) {
 		})
 	}
 }
+
+func TestEchoHandler_SlowBackendOutlastsServerTimeout(t *testing.T) {
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(800 * time.Millisecond)
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	t.Cleanup(backend.Close)
+
+	srv := NewMockServer()
+	srv.logger = zap.NewNop()
+	srv.config.HTTPServerTimeout = 300 * time.Millisecond
+	srv.config.HTTPClientTimeout = 3 * time.Second
+	srv.config.BackendURL = []string{backend.URL}
+	srv.setupHandler()
+	ts := httptest.NewUnstartedServer(srv.handler)
+	ts.Config.ReadTimeout = srv.config.HTTPServerTimeout
+	ts.Config.WriteTimeout = srv.config.HTTPServerTimeout
+	ts.Start()
+	t.Cleanup(ts.Close)
+
+	resp, err := http.Post(ts.URL+"/echo", "text/plain", strings.NewReader("hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var res EchoResponse
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || len(res.Backends) != 1 {
+		t.Fatalf("got status %d and %d backends, want 200 and 1", resp.StatusCode, len(res.Backends))
+	}
+	if b := res.Backends[0]; b.Status != http.StatusAccepted || b.Error != "" {
+		t.Errorf("got %+v, want a 202 without error", b)
+	}
+}
+
+func TestEchoHandler_NoClientTimeout(t *testing.T) {
+	_, backend := newEchoServer(t, "backend", nil)
+	srv := NewMockServer()
+	srv.config.HTTPClientTimeout = 0
+	srv.config.BackendURL = []string{backend}
+
+	res := postEcho(t, srv)
+	if len(res.Backends) != 1 {
+		t.Fatalf("got %d backends, want 1", len(res.Backends))
+	}
+	if b := res.Backends[0]; b.Status != http.StatusAccepted || b.Error != "" {
+		t.Errorf("got %+v, want a 202 without error", b)
+	}
+}
