@@ -2,6 +2,22 @@ apiVersion: v1
 entries:
   podinfo:
   - apiVersion: v1
+    appVersion: 7.0.0
+    created: "2026-12-07T09:27:06.063567274Z"
+    description: Podinfo Helm chart for Kubernetes
+    digest: 11473a812b0aa1afde0c66f7b3cc0e356505ef847a086588905b3d0016bb4874
+    home: https://github.com/stefanprodan/podinfo
+    kubeVersion: '>=1.23.0-0'
+    maintainers:
+    - email: stefanprodan@users.noreply.github.com
+      name: stefanprodan
+    name: podinfo
+    sources:
+    - https://github.com/stefanprodan/podinfo
+    urls:
+    - https://stefanprodan.github.io/podinfo/podinfo-7.0.0.tgz
+    version: 7.0.0
+  - apiVersion: v1
     appVersion: 6.17.0
     created: "2026-10-26T21:28:27.886140806Z"
     description: Podinfo Helm chart for Kubernetes
@@ -1723,4 +1739,4 @@ entries:
     urls:
     - https://stefanprodan.github.io/podinfo/podinfo-0.1.0.tgz
     version: 0.1.0
-generated: "2026-10-26T21:28:27.883733154Z"
+generated: "2026-12-07T09:27:06.061247697Z"
