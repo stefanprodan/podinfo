@@ -103,6 +103,7 @@ values: {
 
 	terminationGracePeriodSeconds: 30
 	priorityClassName:             "system-cluster-critical"
+	enableServiceLinks:            false
 	schedulerName:                 "default-scheduler"
 
 	nodeSelector: "kubernetes.io/os": "linux"

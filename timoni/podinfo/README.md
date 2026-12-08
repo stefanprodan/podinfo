@@ -168,6 +168,7 @@ seccomp profile.
 | `podSecurityContext` | `corev1.#PodSecurityContext` | per `securityContextPreset` | Pod security context |
 | `imagePullSecrets` | `[...]` | unset | Secrets for pulling from private registries |
 | `priorityClassName` | `string` | unset | Pod priority class |
+| `enableServiceLinks` | `bool` | `true` | Inject the environment variables of the namespace Services into the pods |
 | `affinity.podAntiAffinity` | `soft`, `hard`, `none` or raw rules | `soft` | Spread the replicas across nodes; raw rules replace the preset and need explicit label selectors |
 | `affinity.nodeAffinity` / `affinity.podAffinity` | raw rules | unset | Node and pod affinity rules |
 | `nodeSelector` | `{[string]: string}` | Linux nodes | Node selection; a supplied value replaces the default |

@@ -196,6 +196,7 @@ The following tables lists the configurable parameters of the podinfo chart and 
 | `probes.liveness`                              | see `values.yaml`              | Delay, timeout, period and thresholds of the liveness probe                                         |
 | `probes.startup.enable`                        | `false`                        | Add a startup probe, with its own delay, timeout, period and thresholds                             |
 | `priorityClassName`                            | `""`                           | Pod priority class name                                                                            |
+| `enableServiceLinks`                           | `true`                         | Inject the environment variables of the namespace Services into the pods                           |
 
 Specify each parameter using the `--set key=value[,key=value]` argument:
 

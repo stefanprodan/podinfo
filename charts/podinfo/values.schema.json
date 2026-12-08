@@ -103,6 +103,9 @@
       "type": "object",
       "additionalProperties": true
     },
+    "enableServiceLinks": {
+      "type": "boolean"
+    },
     "extraArgs": {
       "type": "array"
     },

@@ -131,6 +131,7 @@ import (
 			spec: corev1.#PodSpec & {
 				serviceAccountName:           _config.serviceAccount.name
 				automountServiceAccountToken: _config.automountServiceAccountToken
+				enableServiceLinks:           _config.enableServiceLinks
 				if _config.priorityClassName != _|_ {
 					priorityClassName: _config.priorityClassName
 				}

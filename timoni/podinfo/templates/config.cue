@@ -266,6 +266,9 @@ import (
 	// talk to the Kubernetes API, so the token is not mounted by default.
 	automountServiceAccountToken: *false | bool
 
+	// Inject the environment variables of the namespace Services into the pods.
+	enableServiceLinks: *true | bool
+
 	// The affinity rules; Linux placement comes from the nodeSelector
 	// default. `podAntiAffinity` accepts the `soft` (default), `hard`
 	// and `none` presets for spreading the replicas across nodes, or

@@ -341,6 +341,7 @@ spec:
     {{- with .Values.priorityClassName }}
       priorityClassName: {{ . }}
     {{- end }}
+      enableServiceLinks: {{ .Values.enableServiceLinks }}
       volumes:
       - name: data
         {{- with .Values.dataVolume }}
