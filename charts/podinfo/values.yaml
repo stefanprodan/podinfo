@@ -394,6 +394,9 @@ affinity: {} # @schema additionalProperties: true
 
 priorityClassName: ""
 
+# inject the environment variables of the namespace Services into the pods
+enableServiceLinks: true
+
 podAnnotations: {} # @schema additionalProperties: true
 
 # https://kubernetes.io/docs/concepts/workloads/pods/pod-topology-spread-constraints/
