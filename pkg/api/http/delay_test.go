@@ -358,4 +358,70 @@ func TestRandomDelayMiddleware_Canceled(t *testing.T) {
 	if called {
 		t.Error("next handler was called for a canceled request")
 	}
+	if rr.Code != statusClientClosedRequest {
+		t.Errorf("got status %d, want %d", rr.Code, statusClientClosedRequest)
+	}
+}
+
+// TestRandomDelayMiddleware_ClientGoneWithBody closes a real HTTP/1 connection
+// after sending a body: the wait must end and the status seen by the outer
+// middlewares must be 499.
+func TestRandomDelayMiddleware_ClientGoneWithBody(t *testing.T) {
+	m := NewRandomDelayMiddleware(60, 60, "s")
+	codes := make(chan int, 1)
+	called := false
+	inner := m.Handler(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		called = true
+	}))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		codes <- httpsnoop.CaptureMetrics(inner, w, r).Code
+	}))
+	defer server.Close()
+
+	conn, err := net.Dial("tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(conn, "POST / HTTP/1.1\r\nHost: podinfo\r\nContent-Length: 5\r\n\r\nhello"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	_ = conn.Close()
+
+	select {
+	case code := <-codes:
+		if code != statusClientClosedRequest {
+			t.Errorf("got status %d, want %d", code, statusClientClosedRequest)
+		}
+		if called {
+			t.Error("next handler was called after the client left")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("middleware kept waiting after the client closed the connection")
+	}
+}
+
+func TestRandomDelayMiddleware_Body(t *testing.T) {
+	m := NewRandomDelayMiddleware(0, 0, "ms")
+	var got []byte
+	handler := m.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/", strings.NewReader("hello")))
+	if rr.Code != http.StatusOK || string(got) != "hello" {
+		t.Errorf("got status %d and body %q, want %d and %q", rr.Code, got, http.StatusOK, "hello")
+	}
+
+	called := false
+	handler = m.Handler(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		called = true
+	}))
+	rr = httptest.NewRecorder()
+	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(make([]byte, maxRequestBodySize+1))))
+	if rr.Code != http.StatusRequestEntityTooLarge || called {
+		t.Errorf("got status %d and called %t, want %d and false", rr.Code, called, http.StatusRequestEntityTooLarge)
+	}
 }

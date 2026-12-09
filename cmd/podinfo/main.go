@@ -70,7 +70,7 @@ func main() {
 	fs.Bool("random-delay", false, "random delay for API calls")
 	fs.String("random-delay-unit", "s", "random delay unit, s (seconds) or ms (milliseconds)")
 	fs.Int("random-delay-min", 0, "random delay min")
-	fs.Int("random-delay-max", 5, "random delay max, excluded")
+	fs.Int("random-delay-max", 5, "random delay max, excluded unless equal to the min")
 	fs.Bool("random-error", false, "1/3 chances of a random response error")
 	fs.Bool("unhealthy", false, "never become healthy")
 	fs.Bool("unready", false, "start not ready until POST /readyz/enable")
