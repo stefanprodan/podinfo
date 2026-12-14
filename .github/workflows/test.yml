@@ -29,7 +29,7 @@ jobs:
             **/go.sum
             **/go.mod
       - name: Setup Flux Schema CLI
-        uses: fluxcd/flux-schema/actions/setup@f4ef1813dc8e5388c0f56bc16d7fe16ecfc0e023 # v0.18.0
+        uses: fluxcd/flux-schema/actions/setup@e7bbf7df6b65276c0b208162ff4d6d6c2ca57eb5 # v0.18.1
       - name: Setup Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
