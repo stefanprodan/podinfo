@@ -76,6 +76,8 @@ UI loads at once and shows the API being slow or failing, and Kubernetes keeps t
 
 `--random-delay` waits a random time from `--random-delay-min` up to, but not including, `--random-delay-max`, in
 `--random-delay-unit` (`s` or `ms`), 0 to 4 seconds by default; with equal min and max it waits exactly that long.
+It reads the request body first, up to 10 MiB, and answers `499` without calling the endpoint when the client
+closes the connection during the wait.
 `--random-error` fails one request in three with HTTP `500`, `400` or `409` and gRPC `Internal`, `InvalidArgument` or
 `Aborted` with the message `random error`. Fault injection is checked first, and a gRPC call stops waiting when its
 deadline passes.

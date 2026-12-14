@@ -4,6 +4,7 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -36,10 +37,15 @@ func NewRandomDelayMiddleware(minDelay, maxDelay int, delayUnit string) *RandomD
 	}
 }
 
-// Handler returns next wrapped so that every request sleeps first. A request
-// canceled during the sleep never reaches next.
+// Handler returns next wrapped so that every request sleeps first. The body is
+// read before the sleep, so a client that goes away is noticed; its request
+// gets a 499 and never reaches next.
 func (m *RandomDelayMiddleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !bufferBody(w, r) {
+			return
+		}
+
 		var unit time.Duration
 		switch m.unit {
 		case "s":
@@ -61,8 +67,30 @@ func (m *RandomDelayMiddleware) Handler(next http.Handler) http.Handler {
 		case <-timer.C:
 			next.ServeHTTP(w, r)
 		case <-r.Context().Done():
+			_ = writeErrorMessage(w, "client closed request", statusClientClosedRequest)
 		}
 	})
+}
+
+// bufferBody reads the request body up to maxRequestBodySize and gives r a
+// copy of it. Until the body is read the server does not notice a client
+// that closed the connection. It answers 400 or 413 and reports false when
+// the body cannot be read.
+func bufferBody(w http.ResponseWriter, r *http.Request) bool {
+	if r.Body == nil || r.Body == http.NoBody {
+		return true
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBodySize))
+	if err != nil {
+		code := http.StatusBadRequest
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			code = http.StatusRequestEntityTooLarge
+		}
+		_ = writeErrorMessage(w, err.Error(), code)
+		return false
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	return true
 }
 
 // Delay godoc
