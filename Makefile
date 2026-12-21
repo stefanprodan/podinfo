@@ -132,7 +132,8 @@ set-version: ## Set the TAG version in code, chart, module and manifests.
 	perl -i -pe "s/version: \Q$$current\E/version: $$next/g" charts/podinfo/Chart.yaml && \
 	perl -0777 -i -pe "s/(repository: \*\"ghcr.io\/stefanprodan\/podinfo\" \| string\n\s*tag:\s*\*\")\Q$$current\E\"/\$${1}$$next\"/" timoni/podinfo/images.cue && \
 	grep -rl "podinfo:$$current" deploy kustomize | xargs perl -i -pe "s/\Qpodinfo:$$current\E/podinfo:$$next/g" && \
-	echo "Version $$next set in code, deployment, module, chart and kustomize"
+	perl -i -pe "s/\Q-v $$current\E/-v $$next/g" timoni/podinfo/README.md && \
+	echo "Version $$next set in code, deployment, module, chart, kustomize and the Timoni README"
 
 .PHONY: prep-release
 prep-release: ## Create the release PR for TAG (defaults to the next minor).
