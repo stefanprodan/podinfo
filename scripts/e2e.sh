@@ -3,7 +3,7 @@
 set -e
 
 CERT_MANAGER_CHART_VERSION="${CERT_MANAGER_CHART_VERSION:-v1.21.3}"
-VALKEY_CHART_VERSION="${VALKEY_CHART_VERSION:-1.0.0}"
+VALKEY_CHART_VERSION="${VALKEY_CHART_VERSION:-1.1.1}"
 
 docker build --tag test/podinfo --build-arg "REVISION=0.0.0-$(git rev-list -1 HEAD)" .
 
