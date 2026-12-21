@@ -14,8 +14,8 @@ import (
 
 	"github.com/gorilla/mux"
 
-	"github.com/stefanprodan/podinfo/pkg/store"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/store"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
 )
 
 func TestStoreReadHandler_ContentType(t *testing.T) {

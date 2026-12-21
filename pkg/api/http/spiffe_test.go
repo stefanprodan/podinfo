@@ -23,7 +23,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/stefanprodan/podinfo/pkg/spiffe/spiffetest"
+	"github.com/stefanprodan/podinfo/v7/pkg/spiffe/spiffetest"
 )
 
 var (

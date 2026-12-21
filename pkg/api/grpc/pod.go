@@ -11,9 +11,9 @@ import (
 
 	"google.golang.org/grpc/metadata"
 
-	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/pod/v1"
-	"github.com/stefanprodan/podinfo/pkg/environ"
-	"github.com/stefanprodan/podinfo/pkg/version"
+	pb "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/pod/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/environ"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 type podServer struct {

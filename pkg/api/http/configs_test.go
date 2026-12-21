@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stefanprodan/podinfo/pkg/fscache"
+	"github.com/stefanprodan/podinfo/v7/pkg/fscache"
 	"go.uber.org/zap"
 )
 

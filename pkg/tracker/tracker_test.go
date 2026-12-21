@@ -18,7 +18,7 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/stefanprodan/podinfo/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 func newTracker(t *testing.T, addr string, logger *zap.Logger) *Tracker {

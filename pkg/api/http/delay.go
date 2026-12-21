@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
 )
 
 // RandomDelayMiddleware delays every request by a random duration between

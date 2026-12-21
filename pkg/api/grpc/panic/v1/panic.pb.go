@@ -101,7 +101,7 @@ const file_panic_v1_panic_proto_rawDesc = "" +
 	"\fPanicRequest\"\x0f\n" +
 	"\rPanicResponse2J\n" +
 	"\fPanicService\x12:\n" +
-	"\x05Panic\x12\x16.panic.v1.PanicRequest\x1a\x17.panic.v1.PanicResponse\"\x00B?Z=github.com/stefanprodan/podinfo/pkg/api/grpc/panic/v1;panicv1b\x06proto3"
+	"\x05Panic\x12\x16.panic.v1.PanicRequest\x1a\x17.panic.v1.PanicResponse\"\x00BBZ@github.com/stefanprodan/podinfo/v7/pkg/api/grpc/panic/v1;panicv1b\x06proto3"
 
 var (
 	file_panic_v1_panic_proto_rawDescOnce sync.Once

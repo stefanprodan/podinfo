@@ -22,8 +22,8 @@ import (
 	"go.uber.org/zap/zapcore"
 	"google.golang.org/grpc"
 
-	echov1 "github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	echov1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/echo/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
 )
 
 type logRecorder struct {

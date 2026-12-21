@@ -119,7 +119,7 @@ const file_delay_v1_delay_proto_rawDesc = "" +
 	"\rDelayResponse\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\x03R\amessage2J\n" +
 	"\fDelayService\x12:\n" +
-	"\x05Delay\x12\x16.delay.v1.DelayRequest\x1a\x17.delay.v1.DelayResponse\"\x00B?Z=github.com/stefanprodan/podinfo/pkg/api/grpc/delay/v1;delayv1b\x06proto3"
+	"\x05Delay\x12\x16.delay.v1.DelayRequest\x1a\x17.delay.v1.DelayResponse\"\x00BBZ@github.com/stefanprodan/podinfo/v7/pkg/api/grpc/delay/v1;delayv1b\x06proto3"
 
 var (
 	file_delay_v1_delay_proto_rawDescOnce sync.Once

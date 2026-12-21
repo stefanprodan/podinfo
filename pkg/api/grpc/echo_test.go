@@ -30,11 +30,11 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	echov1 "github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1"
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
-	"github.com/stefanprodan/podinfo/pkg/spiffe"
-	"github.com/stefanprodan/podinfo/pkg/spiffe/spiffetest"
-	"github.com/stefanprodan/podinfo/pkg/version"
+	echov1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/echo/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
+	"github.com/stefanprodan/podinfo/v7/pkg/spiffe"
+	"github.com/stefanprodan/podinfo/v7/pkg/spiffe/spiffetest"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 // fakeEchoBackend answers with a prefixed body, the backends and an

@@ -26,11 +26,11 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 
-	"github.com/stefanprodan/podinfo/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 const (
-	instrumentationName = "github.com/stefanprodan/podinfo/pkg/api"
+	instrumentationName = "github.com/stefanprodan/podinfo/v7/pkg/api"
 	defaultServiceName  = "podinfo"
 )
 

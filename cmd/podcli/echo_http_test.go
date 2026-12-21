@@ -23,7 +23,7 @@ import (
 
 	"go.uber.org/zap"
 
-	podinfo "github.com/stefanprodan/podinfo/pkg/api/http"
+	podinfo "github.com/stefanprodan/podinfo/v7/pkg/api/http"
 )
 
 func newTestHTTPSender(t *testing.T, address string, opts *echoOptions) *httpSender {

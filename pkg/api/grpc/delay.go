@@ -7,8 +7,8 @@ import (
 	"context"
 	"time"
 
-	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/delay/v1"
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
+	pb "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/delay/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

@@ -32,9 +32,9 @@ import (
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
 
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
-	"github.com/stefanprodan/podinfo/pkg/spiffe/spiffetest"
-	"github.com/stefanprodan/podinfo/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
+	"github.com/stefanprodan/podinfo/v7/pkg/spiffe/spiffetest"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 func TestCacheWriteHandler_NoCache(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/zap"
 
-	"github.com/stefanprodan/podinfo/pkg/fscache"
+	"github.com/stefanprodan/podinfo/v7/pkg/fscache"
 )
 
 // replacedKeyWindow is how long a replaced key keeps validating. A token

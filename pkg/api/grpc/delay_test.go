@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	delayv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/delay/v1"
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
+	delayv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/delay/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"

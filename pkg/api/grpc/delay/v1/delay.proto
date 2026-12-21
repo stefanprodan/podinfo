@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package delay.v1;
 
-option go_package = "github.com/stefanprodan/podinfo/pkg/api/grpc/delay/v1;delayv1";
+option go_package = "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/delay/v1;delayv1";
 
 message DelayRequest {
   int64 seconds = 1;

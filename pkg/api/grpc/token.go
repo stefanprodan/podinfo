@@ -16,9 +16,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
-	"github.com/stefanprodan/podinfo/pkg/token"
+	pb "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/token/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
 )
 
 type tokenServer struct {

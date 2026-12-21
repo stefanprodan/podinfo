@@ -13,9 +13,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	cachev1 "github.com/stefanprodan/podinfo/pkg/api/grpc/cache/v1"
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	cachev1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/cache/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
 )
 
 type cacheServer struct {

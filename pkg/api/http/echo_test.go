@@ -24,7 +24,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
 )
 
 func TestEchoHandler(t *testing.T) {

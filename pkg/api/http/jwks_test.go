@@ -21,7 +21,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/stefanprodan/podinfo/pkg/token"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
 )
 
 func ecTokenService(t *testing.T) *token.Service {

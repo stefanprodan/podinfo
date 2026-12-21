@@ -112,7 +112,7 @@ const file_env_v1_env_proto_rawDesc = "" +
 	"\benv_vars\x18\x01 \x03(\tR\aenvVars2>\n" +
 	"\n" +
 	"EnvService\x120\n" +
-	"\x03Env\x12\x12.env.v1.EnvRequest\x1a\x13.env.v1.EnvResponse\"\x00B;Z9github.com/stefanprodan/podinfo/pkg/api/grpc/env/v1;envv1b\x06proto3"
+	"\x03Env\x12\x12.env.v1.EnvRequest\x1a\x13.env.v1.EnvResponse\"\x00B>Z<github.com/stefanprodan/podinfo/v7/pkg/api/grpc/env/v1;envv1b\x06proto3"
 
 var (
 	file_env_v1_env_proto_rawDescOnce sync.Once

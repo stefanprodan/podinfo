@@ -1,4 +1,4 @@
-module github.com/stefanprodan/podinfo
+module github.com/stefanprodan/podinfo/v7
 
 go 1.27.0
 

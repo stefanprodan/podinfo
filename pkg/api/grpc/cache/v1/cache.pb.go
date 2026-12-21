@@ -298,7 +298,7 @@ const file_cache_v1_cache_proto_rawDesc = "" +
 	"\fCacheService\x124\n" +
 	"\x03Get\x12\x14.cache.v1.GetRequest\x1a\x15.cache.v1.GetResponse\"\x00\x124\n" +
 	"\x03Set\x12\x14.cache.v1.SetRequest\x1a\x15.cache.v1.SetResponse\"\x00\x12=\n" +
-	"\x06Delete\x12\x17.cache.v1.DeleteRequest\x1a\x18.cache.v1.DeleteResponse\"\x00B?Z=github.com/stefanprodan/podinfo/pkg/api/grpc/cache/v1;cachev1b\x06proto3"
+	"\x06Delete\x12\x17.cache.v1.DeleteRequest\x1a\x18.cache.v1.DeleteResponse\"\x00BBZ@github.com/stefanprodan/podinfo/v7/pkg/api/grpc/cache/v1;cachev1b\x06proto3"
 
 var (
 	file_cache_v1_cache_proto_rawDescOnce sync.Once

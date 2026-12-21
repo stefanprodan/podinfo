@@ -120,7 +120,7 @@ const file_version_v1_version_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x16\n" +
 	"\x06commit\x18\x02 \x01(\tR\x06commit2V\n" +
 	"\x0eVersionService\x12D\n" +
-	"\aVersion\x12\x1a.version.v1.VersionRequest\x1a\x1b.version.v1.VersionResponse\"\x00BCZAgithub.com/stefanprodan/podinfo/pkg/api/grpc/version/v1;versionv1b\x06proto3"
+	"\aVersion\x12\x1a.version.v1.VersionRequest\x1a\x1b.version.v1.VersionResponse\"\x00BFZDgithub.com/stefanprodan/podinfo/v7/pkg/api/grpc/version/v1;versionv1b\x06proto3"
 
 var (
 	file_version_v1_version_proto_rawDescOnce sync.Once

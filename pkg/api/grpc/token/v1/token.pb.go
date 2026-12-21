@@ -352,7 +352,7 @@ const file_token_v1_token_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xb6\x01\n" +
 	"\fTokenService\x12R\n" +
 	"\rTokenGenerate\x12\x1e.token.v1.TokenGenerateRequest\x1a\x1f.token.v1.TokenGenerateResponse\"\x00\x12R\n" +
-	"\rTokenValidate\x12\x1e.token.v1.TokenValidateRequest\x1a\x1f.token.v1.TokenValidateResponse\"\x00B?Z=github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1;tokenv1b\x06proto3"
+	"\rTokenValidate\x12\x1e.token.v1.TokenValidateRequest\x1a\x1f.token.v1.TokenValidateResponse\"\x00BBZ@github.com/stefanprodan/podinfo/v7/pkg/api/grpc/token/v1;tokenv1b\x06proto3"
 
 var (
 	file_token_v1_token_proto_rawDescOnce sync.Once

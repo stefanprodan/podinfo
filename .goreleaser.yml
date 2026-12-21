@@ -16,7 +16,7 @@ env:
 builds:
   - main: ./cmd/podcli
     binary: podcli
-    ldflags: -s -w -X github.com/stefanprodan/podinfo/pkg/version.REVISION={{.Commit}}
+    ldflags: -s -w -X github.com/stefanprodan/podinfo/v7/pkg/version.REVISION={{.Commit}}
     goos:
       - windows
       - darwin

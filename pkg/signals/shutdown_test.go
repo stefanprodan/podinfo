@@ -23,7 +23,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
-	delayv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/delay/v1"
+	delayv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/delay/v1"
 )
 
 type blockingDelayServer struct {

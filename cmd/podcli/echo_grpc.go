@@ -16,8 +16,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	echov1 "github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1"
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
+	echov1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/echo/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
 )
 
 // echoConnectParams are the connect parameters of the podinfo gRPC backend

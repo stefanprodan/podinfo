@@ -7,8 +7,8 @@ import (
 	"context"
 	"os"
 
-	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/panic/v1"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	pb "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/panic/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
 	"go.uber.org/zap"
 )
 

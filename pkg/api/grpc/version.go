@@ -6,8 +6,8 @@ package grpc
 import (
 	"context"
 
-	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/version/v1"
-	"github.com/stefanprodan/podinfo/pkg/version"
+	pb "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/version/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 	"go.uber.org/zap"
 )
 

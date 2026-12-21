@@ -210,7 +210,7 @@ const file_info_v1_info_proto_rawDesc = "" +
 	"\x06numcpu\x18\v \x01(\tR\x06numcpu\x12\x12\n" +
 	"\x04node\x18\f \x01(\tR\x04node2D\n" +
 	"\vInfoService\x125\n" +
-	"\x04Info\x12\x14.info.v1.InfoRequest\x1a\x15.info.v1.InfoResponse\"\x00B=Z;github.com/stefanprodan/podinfo/pkg/api/grpc/info/v1;infov1b\x06proto3"
+	"\x04Info\x12\x14.info.v1.InfoRequest\x1a\x15.info.v1.InfoResponse\"\x00B@Z>github.com/stefanprodan/podinfo/v7/pkg/api/grpc/info/v1;infov1b\x06proto3"
 
 var (
 	file_info_v1_info_proto_rawDescOnce sync.Once

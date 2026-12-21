@@ -6,7 +6,7 @@ package http
 import (
 	"net/http"
 
-	"github.com/stefanprodan/podinfo/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 // Version godoc

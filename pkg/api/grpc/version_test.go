@@ -11,8 +11,8 @@ import (
 	"regexp"
 	"testing"
 
-	versionv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/version/v1"
-	v "github.com/stefanprodan/podinfo/pkg/version"
+	versionv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/version/v1"
+	v "github.com/stefanprodan/podinfo/v7/pkg/version"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"

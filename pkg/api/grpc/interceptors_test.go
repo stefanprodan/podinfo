@@ -31,9 +31,9 @@ import (
 	"google.golang.org/grpc/reflection/grpc_reflection_v1"
 	grpcstatus "google.golang.org/grpc/status"
 
-	echov1 "github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1"
-	statusv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/status/v1"
-	"github.com/stefanprodan/podinfo/pkg/tracker"
+	echov1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/echo/v1"
+	statusv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/status/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/tracker"
 )
 
 type panicEchoServer struct {

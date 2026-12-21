@@ -15,8 +15,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/stefanprodan/podinfo/pkg/version"
-	"github.com/stefanprodan/podinfo/ui"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/ui"
 )
 
 // browserUserAgent matches the User-Agent of the clients that / serves the web

@@ -255,7 +255,7 @@ const file_pod_v1_pod_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x0e.pod.v1.ValuesR\x05value:\x028\x012>\n" +
 	"\n" +
 	"PodService\x120\n" +
-	"\x03Pod\x12\x12.pod.v1.PodRequest\x1a\x13.pod.v1.PodResponse\"\x00B;Z9github.com/stefanprodan/podinfo/pkg/api/grpc/pod/v1;podv1b\x06proto3"
+	"\x03Pod\x12\x12.pod.v1.PodRequest\x1a\x13.pod.v1.PodResponse\"\x00B>Z<github.com/stefanprodan/podinfo/v7/pkg/api/grpc/pod/v1;podv1b\x06proto3"
 
 var (
 	file_pod_v1_pod_proto_rawDescOnce sync.Once

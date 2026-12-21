@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package info.v1;
 
-option go_package = "github.com/stefanprodan/podinfo/pkg/api/grpc/info/v1;infov1";
+option go_package = "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/info/v1;infov1";
 
 message InfoRequest {}
 
