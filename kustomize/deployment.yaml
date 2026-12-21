@@ -23,7 +23,7 @@ spec:
     spec:
       containers:
       - name: podinfod
-        image: ghcr.io/stefanprodan/podinfo:7.0.0
+        image: ghcr.io/stefanprodan/podinfo:7.1.0
         imagePullPolicy: IfNotPresent
         ports:
         - name: http

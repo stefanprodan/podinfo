@@ -14,7 +14,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: podcli
-          image: ghcr.io/stefanprodan/podinfo:7.0.0
+          image: ghcr.io/stefanprodan/podinfo:7.1.0
           imagePullPolicy: IfNotPresent
           command:
             - podcli

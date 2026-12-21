@@ -190,9 +190,9 @@ version changes it in `go.mod`, in the imports, in the `go_package` options of t
 the `-X` ldflags of `Makefile`, `Dockerfile` and `.goreleaser.yml`, then `make gen` regenerates the stubs.
 
 `make set-version TAG=<version>` rewrites the version in `pkg/version/version.go`,
-`charts/podinfo/Chart.yaml` and `values.yaml`, `timoni/podinfo/images.cue` and the
-`podinfo:<version>` image references under `deploy` and `kustomize`. It fails if no manifest
-contains the current version.
+`charts/podinfo/Chart.yaml` and `values.yaml`, `timoni/podinfo/images.cue`, the
+`podinfo:<version>` image references under `deploy` and `kustomize`, and the module version
+in `timoni/podinfo/README.md`. It fails if no manifest contains the current version.
 
 The tag starts the `release` workflow, which publishes:
 
