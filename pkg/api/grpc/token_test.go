@@ -486,8 +486,12 @@ func ecTokenService(t *testing.T) *token.Service {
 
 func TestGrpcTokenValidateRemoteJWKS(t *testing.T) {
 	issuer, stranger := ecTokenService(t), ecTokenService(t)
+	body, err := json.Marshal(issuer.JWKS())
+	if err != nil {
+		t.Fatal(err)
+	}
 	jwks := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(issuer.JWKS())
+		_, _ = w.Write(body)
 	}))
 	t.Cleanup(jwks.Close)
 	remote, err := token.NewRemoteKeys(jwks.URL, token.DefaultJWKSRefresh, zap.NewNop())
