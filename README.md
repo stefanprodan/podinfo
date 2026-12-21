@@ -31,6 +31,7 @@ for end-to-end testing and workshops.
 * [Web UI](docs/web-ui.md) embedded in the binary, with no external requests
 * Swagger UI at `/swagger/`
 * Timoni, Helm and Kustomize [installers](docs/install.md)
+* Importable as a [Go module](docs/go-module.md) to build services on top of podinfo
 * End-to-End testing with Kubernetes Kind and Helm
 * Multi-arch container image with Docker buildx and GitHub Actions
 * Container image signing with Sigstore cosign

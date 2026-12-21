@@ -26,6 +26,7 @@ The project is structured as a Go module with the following components:
 ├── pkg/            # Go packages
 │   ├── api/grpc/   # gRPC services, protos and generated stubs
 │   ├── api/http/   # HTTP handlers, middlewares and the Swagger spec
+│   ├── app/        # Flags, config and server wiring, importable as app.Run
 │   ├── signals/    # Signal handling and graceful shutdown
 │   ├── telemetry/  # OpenTelemetry setup and log correlation
 │   └── version/    # Release version and Git revision
