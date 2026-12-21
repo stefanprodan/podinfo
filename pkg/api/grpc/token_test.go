@@ -33,9 +33,9 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
-	tokenv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
-	"github.com/stefanprodan/podinfo/pkg/fscache"
-	"github.com/stefanprodan/podinfo/pkg/token"
+	tokenv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/token/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/fscache"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
 )
 
 const (

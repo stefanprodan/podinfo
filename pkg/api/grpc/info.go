@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strconv"
 
-	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/info/v1"
-	"github.com/stefanprodan/podinfo/pkg/version"
+	pb "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/info/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 type infoServer struct {

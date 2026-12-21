@@ -11,9 +11,9 @@ import (
 	"math/rand"
 	"net/http"
 
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
-	"github.com/stefanprodan/podinfo/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 )

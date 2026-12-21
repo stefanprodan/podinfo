@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/stefanprodan/podinfo/pkg/api/http/docs"
-	"github.com/stefanprodan/podinfo/ui"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/http/docs"
+	"github.com/stefanprodan/podinfo/v7/ui"
 )
 
 // Swagger UI loads its icons from data URLs.

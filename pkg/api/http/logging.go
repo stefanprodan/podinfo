@@ -8,7 +8,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
 )
 
 // LoggingMiddleware logs every request at debug level before it is handled,

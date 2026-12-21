@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package pod.v1;
 
-option go_package = "github.com/stefanprodan/podinfo/pkg/api/grpc/pod/v1;podv1";
+option go_package = "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/pod/v1;podv1";
 
 message PodRequest {}
 

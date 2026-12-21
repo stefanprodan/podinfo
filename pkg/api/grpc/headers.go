@@ -9,8 +9,8 @@ import (
 
 	"github.com/spiffe/go-spiffe/v2/spiffeid"
 	"github.com/spiffe/go-spiffe/v2/svid/x509svid"
-	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/header/v1"
-	"github.com/stefanprodan/podinfo/pkg/environ"
+	pb "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/header/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/environ"
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"

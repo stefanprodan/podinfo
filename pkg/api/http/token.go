@@ -16,7 +16,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/stefanprodan/podinfo/pkg/token"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
 )
 
 // Token godoc

@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package status.v1;
 
-option go_package = "github.com/stefanprodan/podinfo/pkg/api/grpc/status/v1;statusv1";
+option go_package = "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/status/v1;statusv1";
 
 // Status returns the gRPC status named in the request, such as NotFound,
 // and Unknown for a name that is not a gRPC status code.

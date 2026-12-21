@@ -9,7 +9,7 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/stefanprodan/podinfo/pkg/fscache"
+	"github.com/stefanprodan/podinfo/v7/pkg/fscache"
 )
 
 // KeyPair serves the tls.crt and tls.key of a directory and reloads them when they change.

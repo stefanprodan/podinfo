@@ -50,11 +50,11 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/stefanprodan/podinfo/pkg/api/grpc"
-	tokenv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
-	podinfohttp "github.com/stefanprodan/podinfo/pkg/api/http"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
-	"github.com/stefanprodan/podinfo/pkg/token"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/grpc"
+	tokenv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/token/v1"
+	podinfohttp "github.com/stefanprodan/podinfo/v7/pkg/api/http"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
 )
 
 const runMainEnv = "TEST_RUN_MAIN"

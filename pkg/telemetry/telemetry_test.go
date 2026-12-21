@@ -34,7 +34,7 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/stefanprodan/podinfo/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 var otelEnv = []string{

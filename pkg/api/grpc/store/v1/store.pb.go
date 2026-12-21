@@ -213,7 +213,7 @@ const file_store_v1_store_proto_rawDesc = "" +
 	"\acontent\x18\x01 \x01(\fR\acontent2\x83\x01\n" +
 	"\fStoreService\x12:\n" +
 	"\x05Write\x12\x16.store.v1.WriteRequest\x1a\x17.store.v1.WriteResponse\"\x00\x127\n" +
-	"\x04Read\x12\x15.store.v1.ReadRequest\x1a\x16.store.v1.ReadResponse\"\x00B?Z=github.com/stefanprodan/podinfo/pkg/api/grpc/store/v1;storev1b\x06proto3"
+	"\x04Read\x12\x15.store.v1.ReadRequest\x1a\x16.store.v1.ReadResponse\"\x00BBZ@github.com/stefanprodan/podinfo/v7/pkg/api/grpc/store/v1;storev1b\x06proto3"
 
 var (
 	file_store_v1_store_proto_rawDescOnce sync.Once

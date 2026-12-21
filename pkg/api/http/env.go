@@ -6,7 +6,7 @@ package http
 import (
 	"net/http"
 
-	"github.com/stefanprodan/podinfo/pkg/environ"
+	"github.com/stefanprodan/podinfo/v7/pkg/environ"
 )
 
 // Env godoc

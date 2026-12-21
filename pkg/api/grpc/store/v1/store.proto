@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package store.v1;
 
-option go_package = "github.com/stefanprodan/podinfo/pkg/api/grpc/store/v1;storev1";
+option go_package = "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/store/v1;storev1";
 
 service StoreService {
   // Writes the content to --data-path in a file named by its SHA1 hash.

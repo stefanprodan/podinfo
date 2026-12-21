@@ -18,9 +18,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	storev1 "github.com/stefanprodan/podinfo/pkg/api/grpc/store/v1"
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
-	"github.com/stefanprodan/podinfo/pkg/store"
+	storev1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/store/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
+	"github.com/stefanprodan/podinfo/v7/pkg/store"
 )
 
 func newStoreClient(t *testing.T, dataPath string) storev1.StoreServiceClient {

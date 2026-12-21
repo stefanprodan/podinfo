@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"strconv"
 
-	"github.com/stefanprodan/podinfo/pkg/environ"
-	"github.com/stefanprodan/podinfo/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/pkg/environ"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
 )
 
 // Pod godoc

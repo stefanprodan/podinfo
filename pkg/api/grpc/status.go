@@ -6,7 +6,7 @@ package grpc
 import (
 	"context"
 
-	pb "github.com/stefanprodan/podinfo/pkg/api/grpc/status/v1"
+	pb "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/status/v1"
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

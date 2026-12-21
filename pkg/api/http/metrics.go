@@ -15,7 +15,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
 )
 
 type prometheusMiddleware struct {

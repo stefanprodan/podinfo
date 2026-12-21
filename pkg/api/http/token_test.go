@@ -19,8 +19,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"go.uber.org/zap"
 
-	"github.com/stefanprodan/podinfo/pkg/fscache"
-	"github.com/stefanprodan/podinfo/pkg/token"
+	"github.com/stefanprodan/podinfo/v7/pkg/fscache"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
 )
 
 const (

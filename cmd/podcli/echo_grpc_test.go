@@ -24,7 +24,7 @@ import (
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
-	echov1 "github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1"
+	echov1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/echo/v1"
 )
 
 // testEchoServer answers with code and backends, records the last request and counts the

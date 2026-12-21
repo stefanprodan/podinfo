@@ -110,7 +110,7 @@ const file_header_v1_header_proto_rawDesc = "" +
 	"\x0eHeaderResponse\x12\x18\n" +
 	"\aheaders\x18\x01 \x03(\tR\aheaders2P\n" +
 	"\rHeaderService\x12?\n" +
-	"\x06Header\x12\x18.header.v1.HeaderRequest\x1a\x19.header.v1.HeaderResponse\"\x00BAZ?github.com/stefanprodan/podinfo/pkg/api/grpc/header/v1;headerv1b\x06proto3"
+	"\x06Header\x12\x18.header.v1.HeaderRequest\x1a\x19.header.v1.HeaderResponse\"\x00BDZBgithub.com/stefanprodan/podinfo/v7/pkg/api/grpc/header/v1;headerv1b\x06proto3"
 
 var (
 	file_header_v1_header_proto_rawDescOnce sync.Once

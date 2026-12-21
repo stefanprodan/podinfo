@@ -17,7 +17,7 @@ import (
 	"github.com/spiffe/go-spiffe/v2/workloadapi"
 	"go.uber.org/zap"
 
-	"github.com/stefanprodan/podinfo/pkg/spiffe"
+	"github.com/stefanprodan/podinfo/v7/pkg/spiffe"
 )
 
 // spiffeState holds the SPIFFE mTLS state of the secure server.

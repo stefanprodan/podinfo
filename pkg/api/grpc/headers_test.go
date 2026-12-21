@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	headerv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/header/v1"
+	headerv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/header/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"

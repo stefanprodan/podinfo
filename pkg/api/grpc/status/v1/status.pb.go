@@ -119,7 +119,7 @@ const file_status_v1_status_proto_rawDesc = "" +
 	"\x0eStatusResponse\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status2P\n" +
 	"\rStatusService\x12?\n" +
-	"\x06Status\x12\x18.status.v1.StatusRequest\x1a\x19.status.v1.StatusResponse\"\x00BAZ?github.com/stefanprodan/podinfo/pkg/api/grpc/status/v1;statusv1b\x06proto3"
+	"\x06Status\x12\x18.status.v1.StatusRequest\x1a\x19.status.v1.StatusResponse\"\x00BDZBgithub.com/stefanprodan/podinfo/v7/pkg/api/grpc/status/v1;statusv1b\x06proto3"
 
 var (
 	file_status_v1_status_proto_rawDescOnce sync.Once

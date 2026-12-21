@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
 )
 
 // Panic godoc

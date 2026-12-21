@@ -16,12 +16,12 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/redis/go-redis/v9"
-	"github.com/stefanprodan/podinfo/pkg/fscache"
-	"github.com/stefanprodan/podinfo/pkg/keypair"
-	"github.com/stefanprodan/podinfo/pkg/store"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
-	"github.com/stefanprodan/podinfo/pkg/token"
-	"github.com/stefanprodan/podinfo/pkg/tracker"
+	"github.com/stefanprodan/podinfo/v7/pkg/fscache"
+	"github.com/stefanprodan/podinfo/v7/pkg/keypair"
+	"github.com/stefanprodan/podinfo/v7/pkg/store"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
+	"github.com/stefanprodan/podinfo/v7/pkg/tracker"
 	"go.uber.org/zap"
 )
 

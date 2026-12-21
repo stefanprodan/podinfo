@@ -31,11 +31,11 @@ import (
 	"google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/metadata"
 
-	headerv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/header/v1"
-	podv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/pod/v1"
-	"github.com/stefanprodan/podinfo/pkg/keypair"
-	"github.com/stefanprodan/podinfo/pkg/spiffe"
-	"github.com/stefanprodan/podinfo/pkg/spiffe/spiffetest"
+	headerv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/header/v1"
+	podv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/pod/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/keypair"
+	"github.com/stefanprodan/podinfo/v7/pkg/spiffe"
+	"github.com/stefanprodan/podinfo/v7/pkg/spiffe/spiffetest"
 )
 
 const waitTimeout = 30 * time.Second

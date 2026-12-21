@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
 
-	cachev1 "github.com/stefanprodan/podinfo/pkg/api/grpc/cache/v1"
+	cachev1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/cache/v1"
 )
 
 func TestGrpcServerServices(t *testing.T) {

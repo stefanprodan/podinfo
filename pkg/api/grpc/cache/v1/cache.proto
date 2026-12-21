@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package cache.v1;
 
-option go_package = "github.com/stefanprodan/podinfo/pkg/api/grpc/cache/v1;cachev1";
+option go_package = "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/cache/v1;cachev1";
 
 // All RPCs return Unavailable when podinfo runs without --cache-server
 // and InvalidArgument for an empty key, a key over 1 KiB or a key with a slash.

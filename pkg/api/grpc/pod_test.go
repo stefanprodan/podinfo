@@ -15,7 +15,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/test/bufconn"
 
-	podv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/pod/v1"
+	podv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/pod/v1"
 )
 
 func TestGrpcPod(t *testing.T) {

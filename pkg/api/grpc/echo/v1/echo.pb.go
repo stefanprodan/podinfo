@@ -240,7 +240,7 @@ const file_echo_v1_echo_proto_rawDesc = "" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12,\n" +
 	"\bbackends\x18\x06 \x03(\v2\x10.echo.v1.BackendR\bbackends2D\n" +
 	"\vEchoService\x125\n" +
-	"\x04Echo\x12\x14.echo.v1.EchoRequest\x1a\x15.echo.v1.EchoResponse\"\x00B=Z;github.com/stefanprodan/podinfo/pkg/api/grpc/echo/v1;echov1b\x06proto3"
+	"\x04Echo\x12\x14.echo.v1.EchoRequest\x1a\x15.echo.v1.EchoResponse\"\x00B@Z>github.com/stefanprodan/podinfo/v7/pkg/api/grpc/echo/v1;echov1b\x06proto3"
 
 var (
 	file_echo_v1_echo_proto_rawDescOnce sync.Once

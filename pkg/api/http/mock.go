@@ -10,9 +10,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"go.uber.org/zap"
 
-	"github.com/stefanprodan/podinfo/pkg/store"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
-	"github.com/stefanprodan/podinfo/pkg/token"
+	"github.com/stefanprodan/podinfo/v7/pkg/store"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
 )
 
 // NewMockServer returns a Server for tests, with a fixed config, a development

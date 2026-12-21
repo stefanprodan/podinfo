@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package header.v1;
 
-option go_package = "github.com/stefanprodan/podinfo/pkg/api/grpc/header/v1;headerv1";
+option go_package = "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/header/v1;headerv1";
 
 message HeaderRequest {}
 

@@ -30,7 +30,7 @@ all: test build ## Run the tests and build the binaries.
 
 .PHONY: run
 run: ## Run podinfo locally with debug logging.
-	go run -ldflags "-s -w -X github.com/stefanprodan/podinfo/pkg/version.REVISION=$(GIT_COMMIT)" ./cmd/podinfo \
+	go run -ldflags "-s -w -X github.com/stefanprodan/podinfo/v7/pkg/version.REVISION=$(GIT_COMMIT)" ./cmd/podinfo \
 	--level=debug --grpc-port=9999 $(EXTRA_RUN_ARGS)
 
 .PHONY: run-ui-demo
@@ -104,8 +104,8 @@ gen-chart-schema: ## Generate the Helm chart values schema.
 
 .PHONY: build
 build: ## Build the podinfo and podcli binaries.
-	CGO_ENABLED=0 go build -ldflags "-s -w -X github.com/stefanprodan/podinfo/pkg/version.REVISION=$(GIT_COMMIT)" -o ./bin/podinfo ./cmd/podinfo
-	CGO_ENABLED=0 go build -ldflags "-s -w -X github.com/stefanprodan/podinfo/pkg/version.REVISION=$(GIT_COMMIT)" -o ./bin/podcli ./cmd/podcli
+	CGO_ENABLED=0 go build -ldflags "-s -w -X github.com/stefanprodan/podinfo/v7/pkg/version.REVISION=$(GIT_COMMIT)" -o ./bin/podinfo ./cmd/podinfo
+	CGO_ENABLED=0 go build -ldflags "-s -w -X github.com/stefanprodan/podinfo/v7/pkg/version.REVISION=$(GIT_COMMIT)" -o ./bin/podcli ./cmd/podcli
 
 .PHONY: build-container
 build-container: ## Build the container image.

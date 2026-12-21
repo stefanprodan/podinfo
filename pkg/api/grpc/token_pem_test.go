@@ -19,8 +19,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	tokenv1 "github.com/stefanprodan/podinfo/pkg/api/grpc/token/v1"
-	"github.com/stefanprodan/podinfo/pkg/token"
+	tokenv1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/token/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/token"
 )
 
 func TestGrpcTokenECKey(t *testing.T) {

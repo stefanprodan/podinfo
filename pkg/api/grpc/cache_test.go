@@ -18,8 +18,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	cachev1 "github.com/stefanprodan/podinfo/pkg/api/grpc/cache/v1"
-	"github.com/stefanprodan/podinfo/pkg/api/limits"
+	cachev1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/cache/v1"
+	"github.com/stefanprodan/podinfo/v7/pkg/api/limits"
 )
 
 func newCacheClient(t *testing.T, cache redis.UniversalClient) cachev1.CacheServiceClient {

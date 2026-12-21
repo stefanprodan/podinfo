@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stefanprodan/podinfo/pkg/version"
-	"github.com/stefanprodan/podinfo/ui"
+	"github.com/stefanprodan/podinfo/v7/pkg/version"
+	"github.com/stefanprodan/podinfo/v7/ui"
 )
 
 func serveIndex(t *testing.T, srv *Server, target string) *httptest.ResponseRecorder {

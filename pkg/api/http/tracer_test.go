@@ -29,8 +29,8 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/zap"
 
-	"github.com/stefanprodan/podinfo/pkg/store"
-	"github.com/stefanprodan/podinfo/pkg/telemetry"
+	"github.com/stefanprodan/podinfo/v7/pkg/store"
+	"github.com/stefanprodan/podinfo/v7/pkg/telemetry"
 )
 
 const (

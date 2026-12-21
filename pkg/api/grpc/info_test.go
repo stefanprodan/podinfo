@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"testing"
 
-	infov1 "github.com/stefanprodan/podinfo/pkg/api/grpc/info/v1"
+	infov1 "github.com/stefanprodan/podinfo/v7/pkg/api/grpc/info/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
