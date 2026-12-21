@@ -153,9 +153,10 @@ prep-release: ## Create the release PR for TAG (defaults to the next minor).
 	gh pr create --title "Release $$next" --body "Prepare for $$next release" --base master --head release-$$next
 
 .PHONY: release
-release: ## Tag the current version and push the tag.
+release: ## Tag the current version for the release and the Go module, and push the tags.
 	git tag -s -m $(VERSION) $(VERSION)
-	git push origin $(VERSION)
+	git tag -s -m v$(VERSION) v$(VERSION)
+	git push origin $(VERSION) v$(VERSION)
 
 ##@ General
 

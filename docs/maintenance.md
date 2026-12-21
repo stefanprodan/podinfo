@@ -180,8 +180,14 @@ followed by a signed tag on `master`.
    `make prep-release TAG=<version>` for a specific one. It creates the `release-<version>`
    branch, runs `make set-version`, commits `Release <version>`, pushes and opens the pull request.
 2. Merge the pull request when the checks pass.
-3. Run `git checkout master && git pull`, then `make release`. It creates a signed tag named
-   after the version, without a `v` prefix, and pushes it.
+3. Run `git checkout master && git pull`, then `make release`. It creates and pushes two signed
+   tags on the same commit: the version without a `v` prefix, which starts the release, and the
+   version with a `v` prefix, which is the Go module version. The `release` workflow ignores tags
+   that start with `v`.
+
+The Go module path ends with the major version, `github.com/stefanprodan/podinfo/v7`. A new major
+version changes it in `go.mod`, in the imports, in the `go_package` options of the protos and in
+the `-X` ldflags of `Makefile`, `Dockerfile` and `.goreleaser.yml`, then `make gen` regenerates the stubs.
 
 `make set-version TAG=<version>` rewrites the version in `pkg/version/version.go`,
 `charts/podinfo/Chart.yaml` and `values.yaml`, `timoni/podinfo/images.cue` and the
