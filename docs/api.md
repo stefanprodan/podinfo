@@ -29,7 +29,7 @@
 * `DELETE /cache/{key}` deletes the key from Redis or Valkey if it exists
 * `POST/PUT /store` writes the posted content to disk at /data/hash and returns the SHA1 hash of the content
 * `GET /store/{hash}` returns the content of the file /data/hash if it exists
-* `GET/HEAD /artifact` returns the files from `--artifact-path` (default `./kustomize`) as a tar.gz, with the sha256 digest in the `X-Artifact-Digest` header
+* `GET/HEAD /artifact` returns the files from `--artifact-path` (default `./kustomize`) as a tar.gz, with the sha256 digest in the `X-Artifact-Digest` header; the path can be a symlink to a directory, symlinks inside it are skipped
 * `GET /ws/echo` echos content via websockets `podcli ws ws://localhost:9898/ws/echo`
 * `GET /chunked/{seconds}` uses `transfer-encoding` type `chunked` to give a partial response and then waits for the specified period, which can exceed `--http-server-timeout`; more than 9223372036 seconds returns `400` before any header is sent
 * `GET /swagger/` serves the Swagger UI

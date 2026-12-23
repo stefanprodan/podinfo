@@ -30,10 +30,17 @@ type artifact struct {
 // buildArtifact packs the regular files of dir into a deterministic tar.gz.
 // Paths are relative to dir and sorted, and all metadata that could vary
 // between builds is fixed, so the same files always give the same digest.
-// Symlinks, directories and other file types are skipped.
+// dir itself can be a symlink; symlinks inside it, directories and other file
+// types are skipped.
 func buildArtifact(dir string) (*artifact, error) {
+	// WalkDir does not follow a symlinked root.
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, err
+	}
+
 	var files []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

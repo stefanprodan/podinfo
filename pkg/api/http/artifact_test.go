@@ -195,6 +195,23 @@ func TestBuildArtifact_SkipsSymlinks(t *testing.T) {
 	}
 }
 
+func TestBuildArtifact_SymlinkedDir(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, testArtifactFiles)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skipf("symlinks not supported: %v", err)
+	}
+
+	a, err := buildArtifact(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files := untar(t, a.data); len(files) != len(testArtifactFiles) {
+		t.Errorf("got files %v, want %v", files, testArtifactFiles)
+	}
+}
+
 func TestArtifactHandler_MissingDir(t *testing.T) {
 	srv := newArtifactServer(t, filepath.Join(t.TempDir(), "missing"))
 
