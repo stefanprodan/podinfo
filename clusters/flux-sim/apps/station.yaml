@@ -1,0 +1,20 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: station
+  namespace: microservices
+spec:
+  interval: 10m
+  releaseName: station
+  chart:
+    spec:
+      chart: ./charts/podinfo
+      reconcileStrategy: ChartVersion   # upgrade only when Chart.yaml version changes, not on every commit
+      sourceRef:
+        kind: GitRepository
+        name: flux-system               # root GitRepository created by FluxInstance.sync
+        namespace: flux-system
+  values:
+    fullnameOverride: station
+    ui:
+      message: "station v1"
