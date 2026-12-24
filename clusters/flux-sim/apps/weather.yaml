@@ -17,7 +17,7 @@ spec:
   values:
     fullnameOverride: weather
     ui:
-      message: "weather v1"
+      message: "weather v2 - only me"
     backends:
       - http://nowcast:9898/echo
       - http://forecast:9898/echo
