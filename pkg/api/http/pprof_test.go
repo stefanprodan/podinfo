@@ -28,14 +28,26 @@ func TestDebugEndpoints(t *testing.T) {
 		"/debug/vars":                    http.StatusNotFound,
 		"/debug/requests":                http.StatusNotFound,
 	}
-	ports := map[string]http.Handler{"main": srv.router, "metrics": srv.metricsServer().Handler}
-	for port, h := range ports {
+	prefixed := NewMockServer()
+	prefixed.config.Prefix = "/foo"
+	prefixed.registerHandlers()
+
+	ports := []struct {
+		port    string
+		prefix  string
+		handler http.Handler
+	}{
+		{port: "main", handler: srv.router},
+		{port: "prefixed main", prefix: "/foo", handler: prefixed.router},
+		{port: "metrics", handler: srv.metricsServer().Handler},
+	}
+	for _, tt := range ports {
 		for p, want := range cases {
-			req := httptest.NewRequest(http.MethodGet, p, nil)
+			req := httptest.NewRequest(http.MethodGet, tt.prefix+p, nil)
 			rr := httptest.NewRecorder()
-			h.ServeHTTP(rr, req)
+			tt.handler.ServeHTTP(rr, req)
 			if rr.Code != want {
-				t.Errorf("%s port GET %s: got %d want %d", port, p, rr.Code, want)
+				t.Errorf("%s port GET %s: got %d want %d", tt.port, tt.prefix+p, rr.Code, want)
 			}
 		}
 	}

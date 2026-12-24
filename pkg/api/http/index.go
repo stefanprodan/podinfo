@@ -4,6 +4,7 @@
 package http
 
 import (
+	"bytes"
 	"errors"
 	"html/template"
 	"io/fs"
@@ -111,7 +112,10 @@ func (s *Server) indexHandler(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Security-Policy", s.ui.csp)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.ui.tmpl.Execute(w, data); err != nil {
+	var page bytes.Buffer
+	if err := s.ui.tmpl.Execute(&page, data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
 	}
+	_, _ = w.Write(page.Bytes())
 }

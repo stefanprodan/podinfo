@@ -203,7 +203,7 @@ func (s *Server) registerHandlers() {
 	rootPath := s.prefixedPath("/")
 
 	s.router.Handle(s.prefixedPath("/metrics"), s.metrics.metricsHandler())
-	s.router.PathPrefix(s.prefixedPath("/debug/pprof/")).Handler(pprofHandler())
+	s.router.PathPrefix(s.prefixedPath("/debug/pprof/")).Handler(http.StripPrefix(strings.TrimSuffix(s.config.Prefix, "/"), pprofHandler()))
 	s.router.HandleFunc(rootPath, s.indexHandler).HeadersRegexp("User-Agent", browserUserAgent).Methods("GET")
 	s.router.HandleFunc(rootPath, s.infoHandler).Methods("GET")
 	if rootPath != "/" {

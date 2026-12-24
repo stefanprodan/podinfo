@@ -225,6 +225,35 @@ func TestIndexUIPath(t *testing.T) {
 	}
 }
 
+func TestIndexUIPathExecuteError(t *testing.T) {
+	dir := t.TempDir()
+	custom := "<title>{{.Title}}</title>{{.Missing}}"
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(custom), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := NewMockServer()
+	srv.config.UIPath = dir
+	page, err := newUIPage(srv.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.ui = page
+	srv.registerHandlers()
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("User-Agent", "Mozilla/5.0")
+	rr := httptest.NewRecorder()
+	srv.router.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Errorf("got status %d, want %d", rr.Code, http.StatusInternalServerError)
+	}
+	if strings.Contains(rr.Body.String(), "<title>") {
+		t.Errorf("body = %s, want no part of the page", rr.Body.String())
+	}
+}
+
 func testIndexUIPath(t *testing.T, name string) {
 	t.Helper()
 	dir := t.TempDir()
