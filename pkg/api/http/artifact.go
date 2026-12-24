@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -30,29 +31,49 @@ type artifact struct {
 // buildArtifact packs the regular files of dir into a deterministic tar.gz.
 // Paths are relative to dir and sorted, and all metadata that could vary
 // between builds is fixed, so the same files always give the same digest.
-// Symlinks, directories and other file types are skipped.
+// dir itself can be a symlink; symlinks inside it, directories and other file
+// types are skipped. A ConfigMap or Secret volume is read through ..data.
 func buildArtifact(dir string) (*artifact, error) {
-	var files []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.Type().IsRegular() {
-			files = append(files, p)
-		}
-		return nil
-	})
+	// WalkDir does not follow a symlinked root.
+	dir, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return nil, err
 	}
 
-	names := make(map[string]string, len(files))
-	for _, p := range files {
-		rel, err := filepath.Rel(dir, p)
+	roots := []string{dir}
+	data := volumeData(dir)
+	if data != "" {
+		roots = append(roots, data)
+	}
+
+	var files []string
+	names := make(map[string]string)
+	for _, root := range roots {
+		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			// The kubelet's own entries start with "..".
+			if data != "" && p != root && strings.HasPrefix(d.Name(), "..") {
+				if d.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if !d.Type().IsRegular() {
+				return nil
+			}
+			rel, err := filepath.Rel(root, p)
+			if err != nil {
+				return err
+			}
+			files = append(files, p)
+			names[p] = filepath.ToSlash(rel)
+			return nil
+		})
 		if err != nil {
 			return nil, err
 		}
-		names[p] = filepath.ToSlash(rel)
 	}
 	sort.Slice(files, func(i, j int) bool { return names[files[i]] < names[files[j]] })
 
@@ -93,6 +114,17 @@ func buildArtifact(dir string) (*artifact, error) {
 		data:   buf.Bytes(),
 		digest: "sha256:" + hex.EncodeToString(sum[:]),
 	}, nil
+}
+
+// volumeData returns the directory holding the files of a Kubernetes ConfigMap
+// or Secret volume mounted at dir, and "" when dir is not such a volume.
+func volumeData(dir string) string {
+	data, err := filepath.EvalSymlinks(filepath.Join(dir, "..data"))
+	// The kubelet points ..data at a sibling, never outside the volume.
+	if err != nil || filepath.Dir(data) != dir {
+		return ""
+	}
+	return data
 }
 
 // loadArtifact builds the artifact from --artifact-path.

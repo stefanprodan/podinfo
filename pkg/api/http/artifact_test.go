@@ -195,6 +195,63 @@ func TestBuildArtifact_SkipsSymlinks(t *testing.T) {
 	}
 }
 
+func TestBuildArtifact_SymlinkedDir(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, testArtifactFiles)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(dir, link); err != nil {
+		t.Skipf("symlinks not supported: %v", err)
+	}
+
+	a, err := buildArtifact(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files := untar(t, a.data); len(files) != len(testArtifactFiles) {
+		t.Errorf("got files %v, want %v", files, testArtifactFiles)
+	}
+}
+
+// configMapDir lays out testArtifactFiles as the kubelet mounts a ConfigMap,
+// with the files in the given timestamped directory.
+func configMapDir(t *testing.T, generation string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range testArtifactFiles {
+		writeFiles(t, dir, map[string]string{generation + "/" + name: content})
+	}
+	for _, link := range [][2]string{
+		{generation, "..data"},
+		{"..data/deployment.yaml", "deployment.yaml"},
+		{"..data/kustomization.yaml", "kustomization.yaml"},
+		{"..data/overlays", "overlays"},
+	} {
+		if err := os.Symlink(filepath.FromSlash(link[0]), filepath.Join(dir, link[1])); err != nil {
+			t.Skipf("symlinks not supported: %v", err)
+		}
+	}
+	return dir
+}
+
+func TestBuildArtifact_ConfigMapVolume(t *testing.T) {
+	plain := t.TempDir()
+	writeFiles(t, plain, testArtifactFiles)
+	want, err := buildArtifact(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, generation := range []string{"..2026_01_01_00_00_00.1", "..2026_02_02_00_00_00.2"} {
+		a, err := buildArtifact(configMapDir(t, generation))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.digest != want.digest {
+			t.Errorf("%s: got files %v, want %v", generation, untar(t, a.data), testArtifactFiles)
+		}
+	}
+}
+
 func TestArtifactHandler_MissingDir(t *testing.T) {
 	srv := newArtifactServer(t, filepath.Join(t.TempDir(), "missing"))
 
