@@ -35,8 +35,10 @@
 * `GET /swagger/` serves the Swagger UI
 * `GET/HEAD /swagger.json` returns the Swagger 2.0 spec, used for Linkerd service profiling and Gloo routes discovery
 
-Errors are returned with their HTTP status code and a JSON body with the `code` and the `message`.
+Errors of the API endpoints are returned with their HTTP status code and a JSON body with the `code` and the `message`.
 This includes the `404` and `405` of unrouted paths and methods, and the faults. `/status/{code}` returns only the status code.
+The web UI and Swagger UI files, the `/ws/echo` handshake, pprof, and the `404` and `405` of the metrics port answer in
+plain text.
 
 ## gRPC API
 
